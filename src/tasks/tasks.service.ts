@@ -16,6 +16,8 @@ import { PaginationArgsInput } from '@/common/dto/pagination-args.input';
 import { TasksRepository, type TaskListRow, type TaskWithRelations } from './tasks.repository';
 import { TasksFiltersInput } from './dto/tasks-filters.input';
 import { TaskRelation } from '@/tasks/enums/task-relation.enums';
+import { PrismaService } from '@/prisma/prisma.service';
+import { WorkspaceService } from '@/workspace/workspace.service';
 
 @Injectable()
 export class TasksService {
@@ -26,6 +28,8 @@ export class TasksService {
     private readonly eventEmitter: AppEventEmitterService,
     private readonly statusesService: StatusesService,
     private readonly categoriesService: CategoriesService,
+    private readonly workspaceService: WorkspaceService,
+    private readonly prisma: PrismaService,
   ) {}
 
   async create(
@@ -34,14 +38,22 @@ export class TasksService {
     input: CreateTaskInput,
   ): Promise<TaskDetailType> {
     try {
-      const task = await this.tasksRepo.create({
-        title: input.title,
-        description: input.description,
-        dueDate: input.dueDate,
-        createdById: userId,
-        sequenceNumber: 1,
-        workspaceId,
-        statusId: null,
+      // Same transaction: if the task isn't saved, its number isn't consumed
+      const task = await this.prisma.$transaction(async (tx) => {
+        const sequenceNumber = await this.workspaceService.reserveTaskSequence(workspaceId, tx);
+
+        return this.tasksRepo.create(
+          {
+            title: input.title,
+            description: input.description,
+            dueDate: input.dueDate,
+            createdById: userId,
+            sequenceNumber,
+            workspaceId,
+            statusId: null,
+          },
+          tx,
+        );
       });
 
       this.eventEmitter.emitAuditLog({

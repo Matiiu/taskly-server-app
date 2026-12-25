@@ -39,4 +39,15 @@ describe('WorkspaceRepository', () => {
       orderBy: { createdAt: 'asc' },
     });
   });
+
+  it('incrementTaskSequence increments atomically and returns the new number', async () => {
+    prisma.workspace.update.mockResolvedValue({ lastTaskSequence: 4 });
+
+    await expect(repository.incrementTaskSequence('workspace-id-1')).resolves.toBe(4);
+    expect(prisma.workspace.update).toHaveBeenCalledWith({
+      where: { id: 'workspace-id-1' },
+      data: { lastTaskSequence: { increment: 1 } },
+      select: { lastTaskSequence: true },
+    });
+  });
 });

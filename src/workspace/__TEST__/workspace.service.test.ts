@@ -8,7 +8,7 @@ import { WorkspaceService } from '@/workspace/workspace.service';
 const USER_ID = 'user-id-1';
 
 describe('WorkspaceService', () => {
-  const repo = { create: jest.fn(), findManyByUser: jest.fn() };
+  const repo = { create: jest.fn(), findManyByUser: jest.fn(), incrementTaskSequence: jest.fn() };
   let eventEmitter: ReturnType<typeof createAppEventEmitterMock>;
   let service: WorkspaceService;
 
@@ -54,5 +54,11 @@ describe('WorkspaceService', () => {
 
     expect(workspace.relations).toEqual(relations);
     expect(workspace).not.toHaveProperty('members');
+  });
+
+  it('reserveTaskSequence returns the number from the repository', async () => {
+    repo.incrementTaskSequence.mockResolvedValue(2);
+
+    await expect(service.reserveTaskSequence('workspace-id-1')).resolves.toBe(2);
   });
 });

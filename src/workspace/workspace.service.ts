@@ -48,6 +48,11 @@ export class WorkspaceService {
     return workspaces.map((workspace) => this.toWorkspaceType(workspace, userId));
   }
 
+  /** Next number for a task code. Call it in the same transaction that saves the task. */
+  reserveTaskSequence(workspaceId: Workspace['id'], db?: Db): Promise<number> {
+    return this.workspaceRepo.incrementTaskSequence(workspaceId, db);
+  }
+
   /** Call after the workspace is committed: logs it and lets listeners seed its defaults. */
   notifyCreated(workspace: Workspace, userId: User['id']): void {
     const { id, name, code, taskPrefix, description, isDefault, ownerId } = workspace;

@@ -28,4 +28,14 @@ export class WorkspaceRepository {
       orderBy: { createdAt: 'asc' },
     });
   }
+
+  /** Atomic increment: concurrent callers never receive the same number. */
+  async incrementTaskSequence(id: Workspace['id'], db: Db = this.prisma): Promise<number> {
+    const { lastTaskSequence } = await db.workspace.update({
+      where: { id },
+      data: { lastTaskSequence: { increment: 1 } },
+      select: { lastTaskSequence: true },
+    });
+    return lastTaskSequence;
+  }
 }
