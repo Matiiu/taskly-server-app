@@ -6,6 +6,7 @@ import { JwtAuthGuard } from '@/login/guards/jwt-auth.guard';
 import { CurrentUser } from '@/login/decorators/current-user.decorator';
 import { UsersService } from '@/users/users.service';
 import { UserType } from '@/users/entities/user.type';
+import { PublicUserType } from '@/users/entities/public-user.type';
 import { PaginatedUsersType } from '@/users/entities/paginated-users.type';
 import { UpdateUserInput } from '@/users/dto/update-user.type';
 import { PaginationArgsInput } from '@/common/dto/pagination-args.input';
@@ -23,14 +24,15 @@ export class UsersResolver {
 
   @Query(() => PaginatedUsersType, { name: 'users' })
   findMany(
+    @CurrentUser() actor: SafeUser,
     @Args('pagination', { type: () => PaginationArgsInput, nullable: true })
     pagination?: PaginationArgsInput,
   ): Promise<PaginatedUsersType> {
-    return this.usersService.findMany(pagination);
+    return this.usersService.findMany(actor, pagination);
   }
 
-  @Query(() => UserType, { name: 'userByCode' })
-  findByCode(@Args('code') code: string): Promise<UserType> {
+  @Query(() => PublicUserType, { name: 'userByCode' })
+  findByCode(@Args('code') code: string): Promise<PublicUserType> {
     return this.usersService.findByCode(code);
   }
 

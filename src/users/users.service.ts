@@ -1,6 +1,7 @@
 import { Injectable, BadRequestException, ConflictException, Logger } from '@nestjs/common';
 
 import { UserType } from '@/users/entities/user.type';
+import { PublicUserType } from '@/users/entities/public-user.type';
 import { PaginatedUsersType } from '@/users/entities/paginated-users.type';
 import { paginationMeta } from '@/common/utils/pagination.util';
 import { PAGE_DEFAULT, LIMIT_DEFAULT } from '@/common/constants/pagination.constants';
@@ -12,7 +13,7 @@ import type { Db } from '@/prisma/prisma.types';
 import type { User } from 'generated/prisma/client';
 import type { SafeUser } from '@/users/types/users.type';
 import { toUserSnapshot } from '@/users/utils/user-snapshot.util';
-import { assertCanActOnUser } from '@/users/utils/user-access.util';
+import { assertCanActOnUser, assertIsAdmin } from '@/users/utils/user-access.util';
 import { isUniqueViolation } from '@/prisma/prisma.errors';
 import { UserNotFoundException } from '@/common/exceptions/user-not-found.exception';
 
@@ -25,24 +26,29 @@ export class UsersService {
     private readonly eventEmitter: AppEventEmitterService,
   ) {}
 
-  async findMany(pagination: PaginationArgsInput = {}): Promise<PaginatedUsersType> {
+  async findMany(
+    actor: SafeUser,
+    pagination: PaginationArgsInput = {},
+  ): Promise<PaginatedUsersType> {
+    assertIsAdmin(actor);
+
     const { limit = LIMIT_DEFAULT, page = PAGE_DEFAULT, sortOrder = 'desc' } = pagination;
     const { users, total } = await this.usersRepo.findPage({ page, limit, sortOrder });
 
     return {
-      users: users.map((user) => this.toUserType(user)),
+      users: users.map((user) => this.toPublicUserType(user)),
       meta: paginationMeta(total, page, limit),
     };
   }
 
-  async findByCode(code: string): Promise<UserType> {
+  async findByCode(code: string): Promise<PublicUserType> {
     const user = await this.usersRepo.findByCode(code);
 
     if (!user) {
       throw new UserNotFoundException({ code });
     }
 
-    return this.toUserType(user);
+    return this.toPublicUserType(user);
   }
 
   /** Active user by id, or null (for callers where a missing user is not an error). */
@@ -172,6 +178,16 @@ export class UsersService {
       this.logger.error('Failed to update user', e instanceof Error ? e.stack : '');
       throw new BadRequestException('Failed to update user');
     }
+  }
+
+  private toPublicUserType(user: SafeUser): PublicUserType {
+    return {
+      id: user.id,
+      code: user.code,
+      name: user.name,
+      firstSurname: user.firstSurname,
+      secondSurname: user.secondSurname,
+    };
   }
 
   toUserType(user: SafeUser): UserType {

@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import { Prisma } from 'generated/prisma/client';
 
 import { UserNotFoundException } from '@/common/exceptions/user-not-found.exception';
@@ -15,6 +15,7 @@ import { LIMIT_DEFAULT, PAGE_DEFAULT } from '@/common/constants/pagination.const
 const USER_ID = 'user-id-1';
 const USER_CODE = '@johndoe';
 const NEW_CODE = '@newcode';
+const ADMIN = buildSafeUser({ role: 'ADMIN' });
 const TX = { tx: true } as unknown as Db;
 
 const createUsersRepositoryMock = () => ({
@@ -56,21 +57,29 @@ describe('UsersService', () => {
       const user = buildSafeUser();
       usersRepo.findPage.mockResolvedValue({ users: [user], total: 1 });
 
-      const result = await service.findMany();
+      const result = await service.findMany(ADMIN);
 
       expect(usersRepo.findPage).toHaveBeenCalledWith({
         page: PAGE_DEFAULT,
         limit: LIMIT_DEFAULT,
         sortOrder: 'desc',
       });
-      expect(result.users).toEqual([buildUserType(user)]);
+      expect(result.users).toEqual([
+        {
+          id: user.id,
+          code: user.code,
+          name: user.name,
+          firstSurname: user.firstSurname,
+          secondSurname: user.secondSurname,
+        },
+      ]);
       expect(result.meta).toMatchObject({ total: 1, page: PAGE_DEFAULT, limit: LIMIT_DEFAULT });
     });
 
     it('passes explicit pagination to the repository and builds the meta', async () => {
       usersRepo.findPage.mockResolvedValue({ users: [], total: 25 });
 
-      const result = await service.findMany({ page: 2, limit: 5, sortOrder: 'asc' });
+      const result = await service.findMany(ADMIN, { page: 2, limit: 5, sortOrder: 'asc' });
 
       expect(usersRepo.findPage).toHaveBeenCalledWith({ page: 2, limit: 5, sortOrder: 'asc' });
       expect(result.meta).toMatchObject({
@@ -89,9 +98,16 @@ describe('UsersService', () => {
         total: 1,
       });
 
-      const result = await service.findMany();
+      const result = await service.findMany(ADMIN);
 
       expect(result.users[0]).not.toHaveProperty('password');
+    });
+
+    it('rejects a non-admin without reading any user', async () => {
+      await expect(service.findMany(buildSafeUser({ role: 'USER' }))).rejects.toThrow(
+        ForbiddenException,
+      );
+      expect(usersRepo.findPage).not.toHaveBeenCalled();
     });
   });
 
@@ -103,7 +119,13 @@ describe('UsersService', () => {
       const result = await service.findByCode(USER_CODE);
 
       expect(usersRepo.findByCode).toHaveBeenCalledWith(USER_CODE);
-      expect(result).toEqual(buildUserType(user));
+      expect(result).toEqual({
+        id: user.id,
+        code: user.code,
+        name: user.name,
+        firstSurname: user.firstSurname,
+        secondSurname: user.secondSurname,
+      });
     });
 
     it('throws UserNotFoundException when the user does not exist', async () => {

@@ -37,9 +37,10 @@ describe('UsersResolver', () => {
       const page = { data: [], meta: {} };
       usersServiceMock.findMany.mockResolvedValue(page);
 
-      const result = await resolver.findMany(pagination);
+      const actor = buildSafeUser({ id: ACTOR_ID });
+      const result = await resolver.findMany(actor, pagination);
 
-      expect(usersServiceMock.findMany).toHaveBeenCalledWith(pagination);
+      expect(usersServiceMock.findMany).toHaveBeenCalledWith(actor, pagination);
       expect(result).toBe(page);
     });
   });
