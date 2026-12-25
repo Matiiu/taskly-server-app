@@ -3,6 +3,7 @@ import { PrismaService } from '@/prisma/prisma.service';
 import type { Db } from '@/prisma/prisma.types';
 import { User, Prisma } from 'generated/prisma/client';
 import type { SafeUser } from '@/users/types/users.type';
+import type { PublicUserType } from '@/users/entities/public-user.type';
 import { OMIT_PASSWORD } from '@/users/constants/users.constants';
 import { SortOrder } from '@/common/enums/pagination.enum';
 
@@ -89,6 +90,31 @@ export class UsersRepository {
     ]);
 
     return { users, total };
+  }
+
+  /**
+   * Public profiles whose name, surnames or code contain every word of `search`, so "ana lopez"
+   * finds a name plus a surname. Never matches private data such as the email.
+   * Raw SQL because Prisma can't ignore accents. `strpos` has no wildcards, unlike LIKE.
+   */
+  search(search: string, limit: number, db: Db = this.prisma): Promise<PublicUserType[]> {
+    const profile = Prisma.sql`concat_ws(' ', "name", "firstSurname", "secondSurname", "code")`;
+    const matches = search
+      .split(/\s+/)
+      .filter(Boolean)
+      // A lone accent becomes '', which is found in every text: NULLIF makes it match nothing
+      .map(
+        (word) =>
+          Prisma.sql`strpos(lower(unaccent(${profile})), NULLIF(lower(unaccent(${word})), '')) > 0`,
+      );
+
+    return db.$queryRaw<PublicUserType[]>`
+      SELECT "id", "code", "name", "firstSurname", "secondSurname"
+      FROM "User"
+      WHERE "active" AND ${Prisma.join(matches, ' AND ')}
+      ORDER BY "name", "firstSurname", "id"
+      LIMIT ${limit}
+    `;
   }
 
   findById(id: User['id'], db: Db = this.prisma): Promise<SafeUser | null> {

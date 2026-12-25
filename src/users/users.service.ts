@@ -14,6 +14,12 @@ import type { User } from 'generated/prisma/client';
 import type { SafeUser } from '@/users/types/users.type';
 import { toPublicUserType } from '@/users/utils/public-user.util';
 import { toUserSnapshot } from '@/users/utils/user-snapshot.util';
+import {
+  USER_SEARCH_LENGTH_MESSAGE,
+  USER_SEARCH_MAX_LENGTH,
+  USER_SEARCH_MAX_RESULTS,
+  USER_SEARCH_MIN_LENGTH,
+} from '@/users/constants/users.constants';
 import { assertCanActOnUser, assertIsAdmin } from '@/users/utils/user-access.util';
 import { changedFields } from '@/common/utils/changes.util';
 import { isUniqueViolation } from '@/prisma/prisma.errors';
@@ -41,6 +47,17 @@ export class UsersService {
       users: users.map((user) => toPublicUserType(user)),
       meta: paginationMeta(total, page, limit),
     };
+  }
+
+  /** Lets any user find people by name, surnames or code. Only the first matches, without a total. */
+  async search(search: string): Promise<PublicUserType[]> {
+    const term = search.trim();
+
+    if (term.length < USER_SEARCH_MIN_LENGTH || term.length > USER_SEARCH_MAX_LENGTH) {
+      throw new BadRequestException(USER_SEARCH_LENGTH_MESSAGE);
+    }
+
+    return this.usersRepo.search(term, USER_SEARCH_MAX_RESULTS);
   }
 
   async findByCode(code: string): Promise<PublicUserType> {

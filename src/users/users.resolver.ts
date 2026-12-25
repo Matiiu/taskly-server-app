@@ -31,6 +31,11 @@ export class UsersResolver {
     return this.usersService.findMany(actor, pagination);
   }
 
+  @Query(() => [PublicUserType], { name: 'searchUsers' })
+  search(@Args('search') search: string): Promise<PublicUserType[]> {
+    return this.usersService.search(search);
+  }
+
   @Query(() => PublicUserType, { name: 'userByCode' })
   findByCode(@Args('code') code: string): Promise<PublicUserType> {
     return this.usersService.findByCode(code);
