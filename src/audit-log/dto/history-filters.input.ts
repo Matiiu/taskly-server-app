@@ -26,12 +26,16 @@ export class HistoryFiltersInput {
   @IsString()
   entityId?: string | null;
 
-  @Field(() => Date, { nullable: true })
+  @Field(() => Date, { nullable: true, description: 'First day, e.g. 2026-12-25 (UTC)' })
   @IsOptional()
   @IsDate()
   from?: Date | null;
 
-  @Field(() => Date, { nullable: true })
+  @Field(() => Date, {
+    nullable: true,
+    description:
+      'Last day, included whole. For days in another time zone, send its midnight in both dates, e.g. 2026-12-25T00:00:00-05:00',
+  })
   @IsOptional()
   @IsDate()
   to?: Date | null;

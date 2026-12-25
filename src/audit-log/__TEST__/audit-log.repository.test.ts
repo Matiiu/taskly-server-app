@@ -4,6 +4,7 @@ import {
   buildHistoryEntry,
 } from '@/common/testing/audit-log/factories/audit-log.factory';
 import { createPrismaMock } from '@/common/testing/prisma/mocks/prisma.mock';
+import { addDays } from '@/common/utils/date.util';
 import type { PrismaService } from '@/prisma/prisma.service';
 import type { Db } from '@/prisma/prisma.types';
 
@@ -118,6 +119,7 @@ describe('AuditLogRepository', () => {
 
     const from = new Date('2024-01-01');
     const to = new Date('2024-02-01');
+    const dayAfterTo = addDays(to, 1);
 
     it.each([
       ['workspaceId', { workspaceId: 'w' }, { workspaceId: 'w' }],
@@ -125,9 +127,9 @@ describe('AuditLogRepository', () => {
       ['actions', { actions: ['CREATE_TASK' as const] }, { action: { in: ['CREATE_TASK'] } }],
       ['entities', { entities: ['Task' as const] }, { entity: { in: ['Task'] } }],
       ['entityId', { entityId: 't' }, { entityId: 't' }],
-      ['from', { from }, { createdAt: { gte: from, lte: undefined } }],
-      ['to', { to }, { createdAt: { gte: undefined, lte: to } }],
-      ['from and to', { from, to }, { createdAt: { gte: from, lte: to } }],
+      ['from', { from }, { createdAt: { gte: from, lt: undefined } }],
+      ['to', { to }, { createdAt: { gte: undefined, lt: dayAfterTo } }],
+      ['from and to', { from, to }, { createdAt: { gte: from, lt: dayAfterTo } }],
       ['empty lists', { actions: [], entities: [] }, {}],
       ['nulls', { userId: null, actions: null, entityId: null, from: null, to: null }, {}],
     ])('filters by %s', async (_name, filters, expected) => {

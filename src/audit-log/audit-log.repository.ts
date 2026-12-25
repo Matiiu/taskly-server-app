@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 
 import type { SortOrder } from '@/common/enums/pagination.enum';
 import { ADMIN_ACTIONS } from '@/audit-log/constants/audit-log.constants';
+import { addDays } from '@/common/utils/date.util';
 import { PrismaService } from '@/prisma/prisma.service';
 import type { Db } from '@/prisma/prisma.types';
 import { PUBLIC_USER_SELECT } from '@/users/constants/users.constants';
@@ -97,7 +98,10 @@ export class AuditLogRepository {
         ...(actions?.length && { action: { in: actions } }),
         ...(entities?.length && { entity: { in: entities } }),
         ...(entityId && { entityId }),
-        ...((from || to) && { createdAt: { gte: from ?? undefined, lte: to ?? undefined } }),
+        // `to` is the start of its day: comparing with the next one includes the whole day
+        ...((from || to) && {
+          createdAt: { gte: from ?? undefined, lt: to ? addDays(to, 1) : undefined },
+        }),
       },
       // The id breaks ties between logs of the same moment, so pages never repeat or skip one
       orderBy: [{ createdAt: sortOrder }, { id: sortOrder }],
