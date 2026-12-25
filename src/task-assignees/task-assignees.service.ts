@@ -13,6 +13,7 @@ import {
   TaskAssigneesRepository,
   type OwnedTask,
 } from '@/task-assignees/task-assignees.repository';
+import { toPublicUserType } from '@/users/utils/public-user.util';
 import type { SafeUser } from '@/users/types/users.type';
 import type { Db } from '@/prisma/prisma.types';
 import type { Task, User, Workspace } from 'generated/prisma/client';
@@ -53,12 +54,13 @@ export class TaskAssigneesService {
     this.eventEmitter.emitAuditLog({
       userId,
       action: 'ASSIGN_TASK',
+      workspaceId: task.workspaceId,
       entityId: task.id,
       entity: 'TaskAssignee',
       description: `Assignee ${assignee.code} was added to task "${task.title}" as "${role.name}"`,
       after: {
-        task: this.toTaskSnapshot(task),
-        assignedUser: assignee,
+        task: { id: task.id, title: task.title },
+        assignee: toPublicUserType(assignee),
         role: { id: role.id, name: role.name },
       },
     });
@@ -139,6 +141,7 @@ export class TaskAssigneesService {
     this.eventEmitter.emitAuditLog({
       userId: actorId,
       action: 'UNASSIGN_TASK',
+      workspaceId: task.workspaceId,
       entityId: task.id,
       entity: 'TaskAssignee',
       description:
@@ -146,8 +149,8 @@ export class TaskAssigneesService {
           ? `Assignee ${assignment.user.code} left task "${task.title}"`
           : `Assignee ${assignment.user.code} was removed from task "${task.title}"`,
       before: {
-        task: this.toTaskSnapshot(task),
-        unassignedUser: assignment.user,
+        task: { id: task.id, title: task.title },
+        assignee: toPublicUserType(assignment.user),
         role: assignment.role,
       },
     });
@@ -174,10 +177,5 @@ export class TaskAssigneesService {
     code,
   }: SafeUser): TaskAssigneeType {
     return { id, name, firstSurname, secondSurname, email, code };
-  }
-
-  /** The audit snapshot leaves out `workspaceId`, which is only needed for the role check. */
-  private toTaskSnapshot({ workspaceId: _workspaceId, ...snapshot }: OwnedTask) {
-    return snapshot;
   }
 }

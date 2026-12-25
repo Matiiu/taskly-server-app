@@ -11,13 +11,9 @@ import { Prisma } from 'generated/prisma/client';
 const USER_ID = 'user-id-1';
 
 const toSnapshot = (workspace: ReturnType<typeof buildWorkspace>) => ({
-  id: workspace.id,
   name: workspace.name,
-  code: workspace.code,
   taskPrefix: workspace.taskPrefix,
   description: workspace.description,
-  isDefault: workspace.isDefault,
-  ownerId: workspace.ownerId,
 });
 
 describe('WorkspaceService', () => {
@@ -163,9 +159,10 @@ describe('WorkspaceService', () => {
       expect(eventEmitter.emitAuditLog).toHaveBeenCalledWith({
         userId: MEMBER_ID,
         action: 'UPDATE_WORKSPACE',
+        workspaceId: existing.id,
         entityId: existing.id,
         entity: 'Workspace',
-        description: 'Workspace "Casa" was updated',
+        description: 'Workspace "Home" was updated: name',
         before: toSnapshot(existing),
         after: toSnapshot(updated),
       });
@@ -233,6 +230,7 @@ describe('WorkspaceService', () => {
       expect(eventEmitter.emitAuditLog).toHaveBeenCalledWith({
         userId: USER_ID,
         action: 'INACTIVATE_WORKSPACE',
+        workspaceId: workspace.id,
         entityId: workspace.id,
         entity: 'Workspace',
         description: 'Workspace "My workspace" was deleted',

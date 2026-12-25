@@ -5,8 +5,10 @@ import { CreateTaskInput } from '@/tasks/dto/create-task.input';
 import { UpdateTaskStatusInput } from '@/tasks/dto/update-task-status.input';
 import { UpdateTaskCategoryInput } from '@/tasks/dto/update-task-category.input';
 import { TaskDetailType } from '@/tasks/entities/task-detail.type';
-import type { User, Workspace } from 'generated/prisma/client';
+import type { Category, Status, User, Workspace } from 'generated/prisma/client';
 import { PAGE_DEFAULT, LIMIT_DEFAULT } from '@/common/constants/pagination.constants';
+import { changedFields } from '@/common/utils/changes.util';
+import type { TaskSnapshot } from '@/common/types/audit-payload.types';
 import { paginationMeta } from '@/common/utils/pagination.util';
 import { PaginatedTaskSummaryType } from './entities/paginated-task-summary.type';
 import { StatusesService } from '@/statuses/statuses.service';
@@ -59,17 +61,11 @@ export class TasksService {
       this.eventEmitter.emitAuditLog({
         userId,
         action: 'CREATE_TASK',
+        workspaceId,
         entityId: task.id,
         entity: 'Task',
         description: `Task "${task.title}" has been created`,
-        after: {
-          id: task.id,
-          title: task.title,
-          description: task.description,
-          dueDate: task.dueDate,
-          status: null,
-          category: null,
-        },
+        after: this.toSnapshot(task),
       });
 
       return this.toDetail(task, userId);
@@ -114,29 +110,18 @@ export class TasksService {
         dueDate: input.dueDate,
       });
 
+      const before = this.toSnapshot(existingTask);
+      const after = this.toSnapshot(updatedTask);
       this.eventEmitter.emitAuditLog({
         // The user who made the change, not the creator: assignees with TASK_UPDATE can update too
         userId,
         action: 'UPDATE_TASK',
+        workspaceId: existingTask.workspaceId,
         entityId: existingTask.id,
         entity: 'Task',
-        description: `Task "${existingTask.title}" has been updated`,
-        before: {
-          id: existingTask.id,
-          title: existingTask.title,
-          description: existingTask.description,
-          dueDate: existingTask.dueDate,
-          status: existingTask.status,
-          category: existingTask.category,
-        },
-        after: {
-          id: updatedTask.id,
-          title: updatedTask.title,
-          description: updatedTask.description,
-          dueDate: updatedTask.dueDate,
-          status: updatedTask.status,
-          category: updatedTask.category,
-        },
+        description: `Task "${existingTask.title}" was updated: ${changedFields(before, after).join(', ')}`,
+        before,
+        after,
       });
 
       return this.toDetail(updatedTask, userId);
@@ -162,26 +147,13 @@ export class TasksService {
       this.eventEmitter.emitAuditLog({
         // The user who made the change, not the creator: assignees can change the status too
         userId,
-        action: 'UPDATE_TASK',
+        action: 'UPDATE_TASK_STATUS',
+        workspaceId: userTask.workspaceId,
         entityId: userTask.id,
         entity: 'Task',
         description: `Status from "${userTask.status?.name ?? 'None'}" to "${status.name}"`,
-        before: {
-          id: userTask.id,
-          title: userTask.title,
-          description: userTask.description,
-          dueDate: userTask.dueDate,
-          status: userTask.status,
-          category: userTask.category,
-        },
-        after: {
-          id: updatedTask.id,
-          title: updatedTask.title,
-          description: updatedTask.description,
-          dueDate: updatedTask.dueDate,
-          status: updatedTask.status,
-          category: updatedTask.category,
-        },
+        before: { status: this.toReference(userTask.status) },
+        after: { status: this.toReference(updatedTask.status) },
       });
 
       return this.toDetail(updatedTask, userId);
@@ -207,26 +179,13 @@ export class TasksService {
       this.eventEmitter.emitAuditLog({
         // The user who made the change, not the creator: anyone allowed by task.update can change it
         userId,
-        action: 'UPDATE_TASK',
+        action: 'UPDATE_TASK_CATEGORY',
+        workspaceId: userTask.workspaceId,
         entityId: userTask.id,
         entity: 'Task',
         description: `Category from "${userTask.category?.name ?? 'None'}" to "${category.name}"`,
-        before: {
-          id: userTask.id,
-          title: userTask.title,
-          description: userTask.description,
-          dueDate: userTask.dueDate,
-          status: userTask.status,
-          category: userTask.category,
-        },
-        after: {
-          id: updatedTask.id,
-          title: updatedTask.title,
-          description: updatedTask.description,
-          dueDate: updatedTask.dueDate,
-          status: updatedTask.status,
-          category: updatedTask.category,
-        },
+        before: { category: this.toReference(userTask.category) },
+        after: { category: this.toReference(updatedTask.category) },
       });
 
       return this.toDetail(updatedTask, userId);
@@ -247,25 +206,12 @@ export class TasksService {
         // The user who made the change, not the creator: members with TASK_DELETE can delete too
         userId,
         action: 'INACTIVATE_TASK',
+        workspaceId: userTask.workspaceId,
         entityId: userTask.id,
         entity: 'Task',
         description: `Task "${userTask.title}" has been inactivated`,
-        before: {
-          id: userTask.id,
-          title: userTask.title,
-          description: userTask.description,
-          dueDate: userTask.dueDate,
-          status: userTask.status,
-          category: userTask.category,
-        },
-        after: {
-          id: removedTask.id,
-          title: removedTask.title,
-          description: removedTask.description,
-          dueDate: removedTask.dueDate,
-          status: removedTask.status,
-          category: removedTask.category,
-        },
+        before: this.toSnapshot(userTask),
+        after: null,
       });
 
       return this.toDetail(removedTask, userId);
@@ -320,5 +266,16 @@ export class TasksService {
       relations.push(TaskRelation.ASSIGNED);
     }
     return relations;
+  }
+
+  private toSnapshot({ title, description, dueDate }: TaskWithRelations): TaskSnapshot {
+    return { title, description, dueDate };
+  }
+
+  /** What the audit log keeps of a status or category. */
+  private toReference(
+    record: Pick<Status | Category, 'id' | 'name'> | null,
+  ): Pick<Status | Category, 'id' | 'name'> | null {
+    return record && { id: record.id, name: record.name };
   }
 }

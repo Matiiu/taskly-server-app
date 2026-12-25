@@ -9,7 +9,6 @@ import { isUniqueViolation } from '@/prisma/prisma.errors';
 import { PrismaService } from '@/prisma/prisma.service';
 import { TaskAssigneesService } from '@/task-assignees/task-assignees.service';
 import { UsersService } from '@/users/users.service';
-import { toPublicUserType } from '@/users/utils/public-user.util';
 import { AddWorkspaceMemberInput } from '@/workspace-members/dto/add-workspace-member.input';
 import { PaginatedWorkspaceMembersType } from '@/workspace-members/entities/paginated-workspace-members.type';
 import { WorkspaceMemberType } from '@/workspace-members/entities/workspace-member.type';
@@ -50,10 +49,7 @@ export class WorkspaceMembersService {
       roleName,
     });
 
-    return {
-      members: members.map((member) => this.toMemberType(member)),
-      meta: paginationMeta(total, page, limit),
-    };
+    return { members, meta: paginationMeta(total, page, limit) };
   }
 
   /** Adds the user right away, without asking them: they can leave with `leave`. */
@@ -81,13 +77,14 @@ export class WorkspaceMembersService {
     this.eventEmitter.emitAuditLog({
       userId: actorId,
       action: 'ADD_WORKSPACE_MEMBER',
+      workspaceId,
       entityId: workspaceId,
       entity: 'WorkspaceMember',
       description: `${member.user.code} was added to workspace "${workspace.name}" as "${role.name}"`,
       after: this.toSnapshot(workspace, member),
     });
 
-    return this.toMemberType(member);
+    return member;
   }
 
   async remove(
@@ -110,6 +107,7 @@ export class WorkspaceMembersService {
     this.eventEmitter.emitAuditLog({
       userId: actorId,
       action: 'REMOVE_WORKSPACE_MEMBER',
+      workspaceId,
       entityId: workspaceId,
       entity: 'WorkspaceMember',
       description:
@@ -119,7 +117,7 @@ export class WorkspaceMembersService {
       before: { ...this.toSnapshot(workspace, member), unassignedTaskIds },
     });
 
-    return this.toMemberType(member);
+    return member;
   }
 
   leave(userId: User['id'], workspaceId: Workspace['id']): Promise<WorkspaceMemberType> {
@@ -135,14 +133,6 @@ export class WorkspaceMembersService {
       }
       throw e;
     }
-  }
-
-  private toMemberType({ user, role, joinedAt }: MemberWithRelations): WorkspaceMemberType {
-    return {
-      user: toPublicUserType(user),
-      role: this.workspaceRolesService.toWorkspaceRoleType(role),
-      joinedAt,
-    };
   }
 
   private toSnapshot(workspace: Workspace, { user, role }: MemberWithRelations) {

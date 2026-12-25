@@ -5,14 +5,14 @@ import { WorkspaceMembersResolver } from '@/workspace-members/workspace-members.
 import { WORKSPACE_MEMBER_MESSAGES } from '@/workspace-members/constants/workspace-members-messages.constants';
 import { buildResolverSchema } from '@/common/testing/common/factories/gql-schema.factory';
 import { createPaginationMetaMock } from '@/common/testing/common/mocks/pagination.mock';
-import { buildMemberType } from '@/common/testing/workspace-members/factories/workspace-members.factory';
+import { buildMember } from '@/common/testing/workspace-members/factories/workspace-members.factory';
 import { createWorkspaceMembersServiceMock } from '@/common/testing/workspace-members/mocks/workspace-members-service.mock';
 
 const WORKSPACE_ID = 'workspace-id-1';
 const ACTOR_ID = 'user-id-1';
 
 describe('WorkspaceMembersResolver', () => {
-  const member = buildMemberType();
+  const member = buildMember();
   let resolver: WorkspaceMembersResolver;
   let membersService: ReturnType<typeof createWorkspaceMembersServiceMock>;
 

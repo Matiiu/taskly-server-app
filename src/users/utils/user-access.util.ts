@@ -6,9 +6,9 @@ export const ONLY_ADMINS_MESSAGE = 'Only admins can act on other users';
 
 export const ADMIN_ONLY_MESSAGE = 'Only admins can list users';
 
-export function assertIsAdmin(actor: Pick<User, 'role'>): void {
+export function assertIsAdmin(actor: Pick<User, 'role'>, message = ADMIN_ONLY_MESSAGE): void {
   if (actor.role !== UserRole.ADMIN) {
-    throw new ForbiddenException(ADMIN_ONLY_MESSAGE);
+    throw new ForbiddenException(message);
   }
 }
 

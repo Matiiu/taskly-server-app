@@ -17,11 +17,7 @@ const ASSIGNEE_USER_SELECT = {
 const OWNED_TASK_SELECT = {
   id: true,
   title: true,
-  description: true,
-  dueDate: true,
   workspaceId: true,
-  status: { select: { id: true, name: true, color: true } },
-  category: { select: { id: true, name: true, color: true } },
 } satisfies Prisma.TaskSelect;
 
 const ASSIGNMENT_SELECT = {

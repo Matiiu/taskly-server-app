@@ -13,6 +13,7 @@ import { buildSafeUser } from '@/common/testing/users/factories/users.factory';
 import { createTaskRolesServiceMock } from '@/common/testing/task-roles/mocks/task-roles-service.mock';
 import { buildTaskRole } from '@/common/testing/task-roles/factories/task-roles.factory';
 import { buildAssigneeType } from '@/common/testing/task-assignees/factories/task-assignees.factory';
+import { toPublicUserType } from '@/users/utils/public-user.util';
 import type { Db } from '@/prisma/prisma.types';
 
 const USER_ID = 'user-id-1';
@@ -30,25 +31,9 @@ const createTaskAssigneesRepositoryMock = () => ({
   delete: jest.fn(),
 });
 
-const buildOwnedTask = () => ({
-  id: TASK_ID,
-  title: 'Write tests',
-  description: null,
-  dueDate: null,
-  workspaceId: WORKSPACE_ID,
-  status: null,
-  category: null,
-});
+const buildOwnedTask = () => ({ id: TASK_ID, title: 'Write tests', workspaceId: WORKSPACE_ID });
 
-/** The owned task as the audit log stores it: without `workspaceId`. */
-const TASK_SNAPSHOT = {
-  id: TASK_ID,
-  title: 'Write tests',
-  description: null,
-  dueDate: null,
-  status: null,
-  category: null,
-};
+const TASK_SNAPSHOT = { id: TASK_ID, title: 'Write tests' };
 
 describe('TaskAssigneesService', () => {
   let service: TaskAssigneesService;
@@ -111,11 +96,12 @@ describe('TaskAssigneesService', () => {
         expect.objectContaining({
           userId: USER_ID,
           action: 'ASSIGN_TASK',
+          workspaceId: WORKSPACE_ID,
           entityId: TASK_ID,
           entity: 'TaskAssignee',
           after: {
             task: TASK_SNAPSHOT,
-            assignedUser: assignee,
+            assignee: toPublicUserType(assignee),
             role: { id: role.id, name: role.name },
           },
         }),
@@ -211,9 +197,10 @@ describe('TaskAssigneesService', () => {
         expect.objectContaining({
           userId: USER_ID,
           action: 'UNASSIGN_TASK',
+          workspaceId: WORKSPACE_ID,
           before: {
             task: TASK_SNAPSHOT,
-            unassignedUser: assignment.user,
+            assignee: toPublicUserType(assignment.user),
             role: assignment.role,
           },
         }),
@@ -261,6 +248,7 @@ describe('TaskAssigneesService', () => {
         expect.objectContaining({
           userId: ASSIGNEE_ID,
           action: 'UNASSIGN_TASK',
+          workspaceId: WORKSPACE_ID,
           description: `Assignee ${assignment.user.code} left task "Write tests"`,
         }),
       );

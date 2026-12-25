@@ -48,6 +48,7 @@ export class AccountService {
       action: 'INACTIVATE_USER',
       entityId: user.id,
       entity: 'User',
+      description: `${user.code} deleted their account`,
       before: toUserSnapshot(user),
       after: null,
     });
@@ -83,6 +84,7 @@ export class AccountService {
       action: 'REACTIVATE_USER',
       entityId: user.id,
       entity: 'User',
+      description: `${user.code} recovered their account`,
       before: null,
       after: toUserSnapshot(reactivatedUser),
     });

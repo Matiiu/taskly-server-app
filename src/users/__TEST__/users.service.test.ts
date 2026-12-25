@@ -329,4 +329,75 @@ describe('UsersService', () => {
       expect(eventEmitter.emitAuditLog).not.toHaveBeenCalled();
     });
   });
+
+  describe('update', () => {
+    const user = buildSafeUser({ id: USER_ID });
+    const input = { name: 'Jane', email: 'jane@example.com' };
+    const updatedUser = buildSafeUser({ id: USER_ID, ...input });
+
+    beforeEach(() => usersRepo.isExistingDocument.mockResolvedValue(false));
+
+    it('updates the profile, logs the names of the changed fields and returns the user', async () => {
+      usersRepo.update.mockResolvedValue(updatedUser);
+
+      const result = await service.update(user, input);
+
+      expect(result).toEqual(buildUserType(updatedUser));
+      expect(eventEmitter.emitAuditLog).toHaveBeenCalledWith({
+        userId: USER_ID,
+        action: 'UPDATE_USER',
+        entityId: USER_ID,
+        entity: 'User',
+        // Only field names: the description must not have the email itself
+        description: `Profile of ${USER_CODE} was updated: name, email`,
+        before: toUserSnapshot(user),
+        after: toUserSnapshot(updatedUser),
+      });
+    });
+
+    it('logs the admin as the author when editing another user', async () => {
+      const admin = buildSafeUser({ id: 'admin-id', role: 'ADMIN' });
+      usersRepo.update.mockResolvedValue(updatedUser);
+
+      await service.update(user, input, admin);
+
+      expect(eventEmitter.emitAuditLog).toHaveBeenCalledWith(
+        expect.objectContaining({ userId: admin.id, entityId: USER_ID }),
+      );
+    });
+
+    it('does not let a user edit someone else', async () => {
+      const other = buildSafeUser({ id: 'other-id' });
+
+      await expect(service.update(user, input, other)).rejects.toThrow(ForbiddenException);
+      expect(usersRepo.update).not.toHaveBeenCalled();
+    });
+
+    it('throws ConflictException when the document belongs to another user', async () => {
+      usersRepo.isExistingDocument.mockResolvedValue(true);
+
+      await expect(service.update(user, input)).rejects.toThrow(ConflictException);
+      expect(usersRepo.update).not.toHaveBeenCalled();
+    });
+
+    it('throws ConflictException when the database rejects a repeated email', async () => {
+      usersRepo.update.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+          code: 'P2002',
+          clientVersion: 'test',
+        }),
+      );
+
+      await expect(service.update(user, input)).rejects.toThrow(ConflictException);
+      expect(eventEmitter.emitAuditLog).not.toHaveBeenCalled();
+    });
+
+    it('throws BadRequestException when the update fails', async () => {
+      jest.spyOn(service['logger'], 'error').mockImplementation(() => undefined);
+      usersRepo.update.mockRejectedValue(new Error('db down'));
+
+      await expect(service.update(user, input)).rejects.toThrow(BadRequestException);
+      expect(eventEmitter.emitAuditLog).not.toHaveBeenCalled();
+    });
+  });
 });

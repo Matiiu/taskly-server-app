@@ -7,6 +7,7 @@ import {
 
 import { AppEventEmitterService } from '@/common/event-emitter.service';
 import { EVENTS } from '@/common/constants/events.constants';
+import { changedFields } from '@/common/utils/changes.util';
 import { addDays } from '@/common/utils/date.util';
 import type { WorkspaceSnapshot } from '@/common/types/audit-payload.types';
 import type { WorkspaceCreatedEvent } from '@/common/types/events.types';
@@ -94,14 +95,17 @@ export class WorkspaceService {
       this.workspaceRepo.update(id, userId, input),
     );
 
+    const before = this.toSnapshot(existingWorkspace);
+    const after = this.toSnapshot(updatedWorkspace);
     this.eventEmitter.emitAuditLog({
       userId,
       action: 'UPDATE_WORKSPACE',
+      workspaceId: id,
       entityId: id,
       entity: 'Workspace',
-      description: `Workspace "${updatedWorkspace.name}" was updated`,
-      before: this.toSnapshot(existingWorkspace),
-      after: this.toSnapshot(updatedWorkspace),
+      description: `Workspace "${existingWorkspace.name}" was updated: ${changedFields(before, after).join(', ')}`,
+      before,
+      after,
     });
 
     return this.toWorkspaceType(updatedWorkspace, userId);
@@ -122,6 +126,7 @@ export class WorkspaceService {
     this.eventEmitter.emitAuditLog({
       userId,
       action: 'INACTIVATE_WORKSPACE',
+      workspaceId: id,
       entityId: id,
       entity: 'Workspace',
       description: `Workspace "${removedWorkspace.name}" was deleted`,
@@ -155,6 +160,7 @@ export class WorkspaceService {
     this.eventEmitter.emitAuditLog({
       userId,
       action: 'CREATE_WORKSPACE',
+      workspaceId: workspace.id,
       entityId: workspace.id,
       entity: 'Workspace',
       description: `Workspace "${workspace.name}" was created`,
@@ -193,16 +199,8 @@ export class WorkspaceService {
     }
   }
 
-  private toSnapshot({
-    id,
-    name,
-    code,
-    taskPrefix,
-    description,
-    isDefault,
-    ownerId,
-  }: Workspace): WorkspaceSnapshot {
-    return { id, name, code, taskPrefix, description, isDefault, ownerId };
+  private toSnapshot({ name, taskPrefix, description }: Workspace): WorkspaceSnapshot {
+    return { name, taskPrefix, description };
   }
 
   private toWorkspaceType(

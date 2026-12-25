@@ -103,5 +103,7 @@ export const createPrismaMock = () => ({
   },
   auditLog: {
     create: jest.fn(),
+    findMany: jest.fn(),
+    count: jest.fn(),
   },
 });

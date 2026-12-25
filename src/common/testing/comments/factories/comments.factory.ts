@@ -60,6 +60,7 @@ export const buildCommentWithUser = (
   edited: false,
   active: true,
   taskId: 'task-id-1',
+  task: { workspaceId: 'workspace-id-1' },
   userId: 'user-id-1',
   user: buildCommentAuthor(),
   ...overrides,

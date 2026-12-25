@@ -1,5 +1,6 @@
 import { Injectable, Logger, BadRequestException, NotFoundException } from '@nestjs/common';
 
+import type { CommentSnapshot } from '@/common/types/audit-payload.types';
 import { PrismaService } from '@/prisma/prisma.service';
 import { AppEventEmitterService } from '@/common/event-emitter.service';
 import { CreateCommentInput } from '@/comments/dto/create-comment.input';
@@ -46,6 +47,8 @@ const COMMENT_SELECT = {
   edited: true,
   active: true,
   taskId: true,
+  // For the audit log only: it is not part of CommentType
+  task: { select: { workspaceId: true } },
   userId: true,
   user: {
     select: COMMENT_AUTHOR_SELECT,
@@ -138,16 +141,11 @@ export class CommentsService {
       this.eventEmitter.emitAuditLog({
         userId,
         action: 'CREATE_COMMENT',
+        workspaceId: comment.task.workspaceId,
         entityId: comment.id,
         entity: 'Comment',
         description: 'Comment created',
-        after: {
-          id: comment.id,
-          content: comment.content,
-          taskId: comment.taskId,
-          edited: comment.edited,
-          active: comment.active,
-        },
+        after: this.toSnapshot(comment),
       });
 
       return this.toCommentResponse(comment);
@@ -193,23 +191,12 @@ export class CommentsService {
       this.eventEmitter.emitAuditLog({
         userId,
         action: 'UPDATE_COMMENT',
+        workspaceId: updatedComment.task.workspaceId,
         entityId: updatedComment.id,
         entity: 'Comment',
         description: 'Comment updated',
-        before: {
-          id: existingComment.id,
-          content: existingComment.content,
-          taskId: existingComment.taskId,
-          edited: existingComment.edited,
-          active: existingComment.active,
-        },
-        after: {
-          id: updatedComment.id,
-          content: updatedComment.content,
-          taskId: updatedComment.taskId,
-          edited: updatedComment.edited,
-          active: updatedComment.active,
-        },
+        before: this.toSnapshot(existingComment),
+        after: this.toSnapshot(updatedComment),
       });
 
       return this.toCommentResponse(updatedComment);
@@ -247,23 +234,12 @@ export class CommentsService {
       this.eventEmitter.emitAuditLog({
         userId,
         action: 'INACTIVATE_COMMENT',
+        workspaceId: removedComment.task.workspaceId,
         entityId: removedComment.id,
         entity: 'Comment',
         description: 'Comment inactivated',
-        before: {
-          id: existingComment.id,
-          content: existingComment.content,
-          taskId: existingComment.taskId,
-          edited: existingComment.edited,
-          active: existingComment.active,
-        },
-        after: {
-          id: removedComment.id,
-          content: removedComment.content,
-          taskId: removedComment.taskId,
-          edited: removedComment.edited,
-          active: removedComment.active,
-        },
+        before: this.toSnapshot(existingComment),
+        after: null,
       });
 
       return this.toCommentResponse(removedComment);
@@ -442,5 +418,9 @@ export class CommentsService {
       userId: reply.userId,
       user: reply.user,
     };
+  }
+
+  private toSnapshot({ content, taskId }: CommentSnapshot): CommentSnapshot {
+    return { content, taskId };
   }
 }

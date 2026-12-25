@@ -8,6 +8,7 @@ import {
 import { AuthorizationService } from '@/authorization/authorization.service';
 import { AppEventEmitterService } from '@/common/event-emitter.service';
 import { PAGE_DEFAULT, LIMIT_DEFAULT } from '@/common/constants/pagination.constants';
+import { changedFields } from '@/common/utils/changes.util';
 import { paginationMeta } from '@/common/utils/pagination.util';
 import { PaginationArgsInput } from '@/common/dto/pagination-args.input';
 import type { WorkspaceRoleSnapshot } from '@/common/types/audit-payload.types';
@@ -84,6 +85,7 @@ export class WorkspaceRolesService {
     this.eventEmitter.emitAuditLog({
       userId,
       action: 'CREATE_WORKSPACE_ROLE',
+      workspaceId,
       entityId: workspaceRole.id,
       entity: 'WorkspaceRole',
       description: `Workspace role "${workspaceRole.name}" was created`,
@@ -109,14 +111,17 @@ export class WorkspaceRolesService {
       this.workspaceRolesRepo.update(id, input),
     );
 
+    const before = this.toSnapshot(existingWorkspaceRole);
+    const after = this.toSnapshot(updatedWorkspaceRole);
     this.eventEmitter.emitAuditLog({
       userId,
       action: 'UPDATE_WORKSPACE_ROLE',
+      workspaceId,
       entityId: updatedWorkspaceRole.id,
       entity: 'WorkspaceRole',
-      description: `Workspace role "${updatedWorkspaceRole.name}" was updated`,
-      before: this.toSnapshot(existingWorkspaceRole),
-      after: this.toSnapshot(updatedWorkspaceRole),
+      description: `Workspace role "${existingWorkspaceRole.name}" was updated: ${changedFields(before, after).join(', ')}`,
+      before,
+      after,
     });
 
     return this.toWorkspaceRoleType(updatedWorkspaceRole);
@@ -138,6 +143,7 @@ export class WorkspaceRolesService {
     this.eventEmitter.emitAuditLog({
       userId,
       action: 'DELETE_WORKSPACE_ROLE',
+      workspaceId,
       entityId: removedWorkspaceRole.id,
       entity: 'WorkspaceRole',
       description: `Workspace role "${removedWorkspaceRole.name}" was deleted`,
@@ -161,7 +167,7 @@ export class WorkspaceRolesService {
     return workspaceRole;
   }
 
-  toWorkspaceRoleType({
+  private toWorkspaceRoleType({
     id,
     name,
     description,
@@ -201,7 +207,7 @@ export class WorkspaceRolesService {
     }
   }
 
-  private toSnapshot({ id, name, description, permissions }: WorkspaceRole): WorkspaceRoleSnapshot {
-    return { id, name, description, permissions };
+  private toSnapshot({ name, description, permissions }: WorkspaceRole): WorkspaceRoleSnapshot {
+    return { name, description, permissions };
   }
 }

@@ -204,7 +204,14 @@ describe('StatusesService', () => {
       expect(result).toEqual(service.createResponse(updated));
       expect(statusesRepo.updateColor).toHaveBeenCalledWith(existing.id, '#ffffff');
       expect(appEventEmitter.emitAuditLog).toHaveBeenCalledWith(
-        expect.objectContaining({ userId: USER_ID, action: 'UPDATE_COLOR_STATUS' }),
+        expect.objectContaining({
+          userId: USER_ID,
+          action: 'UPDATE_COLOR_STATUS',
+          workspaceId: WORKSPACE_ID,
+          description: `Status "${existing.name}" color updated from "#000000" to "#ffffff"`,
+          before: { name: existing.name, color: '#000000' },
+          after: { name: existing.name, color: '#ffffff' },
+        }),
       );
     });
 
@@ -238,7 +245,13 @@ describe('StatusesService', () => {
       expect(result).toEqual(service.createResponse(status));
       expect(statusesRepo.delete).toHaveBeenCalledWith(status.id);
       expect(appEventEmitter.emitAuditLog).toHaveBeenCalledWith(
-        expect.objectContaining({ userId: USER_ID, action: 'DELETE_STATUS' }),
+        expect.objectContaining({
+          userId: USER_ID,
+          action: 'DELETE_STATUS',
+          workspaceId: WORKSPACE_ID,
+          description: `Status "${status.name}" has been deleted`,
+          before: { name: status.name, color: status.color },
+        }),
       );
     });
 

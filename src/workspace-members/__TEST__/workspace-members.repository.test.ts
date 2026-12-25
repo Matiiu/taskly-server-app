@@ -5,9 +5,20 @@ import { buildMember } from '@/common/testing/workspace-members/factories/worksp
 const WORKSPACE_ID = 'workspace-id-1';
 const USER_ID = 'user-id-2';
 
+// Written out on purpose: adding a private field such as the email must fail here
 const MEMBER_SELECT = {
   joinedAt: true,
-  role: true,
+  role: {
+    select: {
+      id: true,
+      name: true,
+      description: true,
+      permissions: true,
+      isSystem: true,
+      createdAt: true,
+      updatedAt: true,
+    },
+  },
   user: {
     select: {
       id: true,
@@ -15,7 +26,6 @@ const MEMBER_SELECT = {
       name: true,
       firstSurname: true,
       secondSurname: true,
-      email: true,
     },
   },
 };

@@ -83,16 +83,15 @@ export class CategoriesService {
       this.eventEmitter.emitAuditLog({
         userId,
         action: 'UPDATE_COLOR_CATEGORY',
+        workspaceId,
         entityId: updatedCategory.id,
         entity: 'Category',
         description: `Category "${updatedCategory.name}" color updated from "${existingCategory.color ?? 'None'}" to "${updatedCategory.color ?? 'None'}"`,
         before: {
-          id: existingCategory.id,
           name: existingCategory.name,
           color: existingCategory.color,
         },
         after: {
-          id: updatedCategory.id,
           name: updatedCategory.name,
           color: updatedCategory.color,
         },
@@ -118,11 +117,11 @@ export class CategoriesService {
       this.eventEmitter.emitAuditLog({
         userId,
         action: 'DELETE_CATEGORY',
+        workspaceId,
         entityId: removedCategory.id,
         entity: 'Category',
         description: `Category "${removedCategory.name}" has been deleted`,
         before: {
-          id: removedCategory.id,
           name: removedCategory.name,
           color: removedCategory.color,
         },

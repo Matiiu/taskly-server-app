@@ -105,7 +105,13 @@ describe('CommentsService', () => {
 
       expect(result.id).toBe(comment.id);
       expect(appEventEmitter.emitAuditLog).toHaveBeenCalledWith(
-        expect.objectContaining({ action: 'CREATE_COMMENT', entity: 'Comment' }),
+        expect.objectContaining({
+          action: 'CREATE_COMMENT',
+          workspaceId: 'workspace-id-1',
+          entity: 'Comment',
+          description: 'Comment created',
+          after: { content: comment.content, taskId: comment.taskId },
+        }),
       );
     });
 
@@ -157,7 +163,14 @@ describe('CommentsService', () => {
 
       expect(result.content).toBe('Updated');
       expect(appEventEmitter.emitAuditLog).toHaveBeenCalledWith(
-        expect.objectContaining({ action: 'UPDATE_COMMENT', entity: 'Comment' }),
+        expect.objectContaining({
+          action: 'UPDATE_COMMENT',
+          workspaceId: 'workspace-id-1',
+          entity: 'Comment',
+          description: 'Comment updated',
+          before: { content: existing.content, taskId: existing.taskId },
+          after: { content: 'Updated', taskId: existing.taskId },
+        }),
       );
     });
 
@@ -190,7 +203,14 @@ describe('CommentsService', () => {
 
       expect(result.active).toBe(false);
       expect(appEventEmitter.emitAuditLog).toHaveBeenCalledWith(
-        expect.objectContaining({ action: 'INACTIVATE_COMMENT', entity: 'Comment' }),
+        expect.objectContaining({
+          action: 'INACTIVATE_COMMENT',
+          workspaceId: 'workspace-id-1',
+          entity: 'Comment',
+          description: 'Comment inactivated',
+          before: { content: comment.content, taskId: comment.taskId },
+          after: null,
+        }),
       );
     });
 

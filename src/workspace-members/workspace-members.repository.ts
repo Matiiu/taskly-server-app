@@ -3,21 +3,15 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '@/prisma/prisma.service';
 import type { Db } from '@/prisma/prisma.types';
 import { SortOrder } from '@/common/enums/pagination.enum';
+import { PUBLIC_USER_SELECT } from '@/users/constants/users.constants';
+import { WORKSPACE_ROLE_SELECT } from '@/workspace-roles/constants/workspace-role.constants';
 import type { Prisma, User, Workspace, WorkspaceMember } from 'generated/prisma/client';
 
+/** Same shape as WorkspaceMemberType, so the service returns the rows without mapping them. */
 const MEMBER_SELECT = {
   joinedAt: true,
-  role: true,
-  user: {
-    select: {
-      id: true,
-      code: true,
-      name: true,
-      firstSurname: true,
-      secondSurname: true,
-      email: true,
-    },
-  },
+  role: { select: WORKSPACE_ROLE_SELECT },
+  user: { select: PUBLIC_USER_SELECT },
 } satisfies Prisma.WorkspaceMemberSelect;
 
 export type MemberWithRelations = Prisma.WorkspaceMemberGetPayload<{

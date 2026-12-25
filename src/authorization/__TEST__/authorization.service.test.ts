@@ -151,6 +151,34 @@ describe('AuthorizationService', () => {
     });
   });
 
+  it('task.viewHistory needs a history permission: being assigned is not enough', async () => {
+    repository.findAuthorizedTask.mockResolvedValue({ id: 'task-1' });
+
+    await service.authorize('task.viewHistory', 'user-1', 'task-1');
+    expect(repository.findAuthorizedTask).toHaveBeenCalledWith({
+      taskId: 'task-1',
+      userId: 'user-1',
+      taskPermissions: ['VIEW_TASK_HISTORY'],
+      workspacePermissions: ['VIEW_WORKSPACE_HISTORY'],
+      allowTaskCreator: true,
+      allowWorkspaceOwner: true,
+      allowAnyAssignee: false,
+    });
+  });
+
+  it('workspace.viewHistory allows the owner and VIEW_WORKSPACE_HISTORY, not any member', async () => {
+    repository.hasWorkspacePermissions.mockResolvedValue(true);
+
+    await service.authorize('workspace.viewHistory', 'user-1', 'ws-1');
+    expect(repository.hasWorkspacePermissions).toHaveBeenCalledWith({
+      workspaceId: 'ws-1',
+      userId: 'user-1',
+      permissions: ['VIEW_WORKSPACE_HISTORY'],
+      allowWorkspaceOwner: true,
+      allowAnyMember: false,
+    });
+  });
+
   it('task.update only accepts TASK_UPDATE', async () => {
     repository.findAuthorizedTask.mockResolvedValue({ id: 'task-1' });
 

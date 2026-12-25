@@ -14,4 +14,11 @@ export const WORKSPACE_POLICIES = {
     owner: 'workspaceOwner',
     arg: 'workspaceId',
   },
+  // Owner or members whose workspace role has VIEW_WORKSPACE_HISTORY. Includes deleted tasks
+  'workspace.viewHistory': {
+    scope: 'workspace',
+    workspace: ['VIEW_WORKSPACE_HISTORY'],
+    owner: 'workspaceOwner',
+    arg: 'workspaceId',
+  },
 } satisfies Record<string, Policy>;

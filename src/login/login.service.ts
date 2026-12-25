@@ -24,7 +24,6 @@ import { PrismaService } from '@/prisma/prisma.service';
 import type { Db } from '@/prisma/prisma.types';
 import { UsersService } from '@/users/users.service';
 import { assertUserIsActive } from '@/users/utils/user-status.util';
-import { toUserMinimalSnapshot } from '@/users/utils/user-snapshot.util';
 import type { PasswordResetToken, User } from 'generated/prisma/client';
 
 const SAME_PASSWORD_MESSAGE = 'New password must be different from the current password';
@@ -53,7 +52,7 @@ export class LoginService {
       action: 'LOGIN_USER',
       entityId: user.id,
       entity: 'User',
-      after: toUserMinimalSnapshot(user),
+      description: `${user.code} signed in`,
     });
 
     return token;
@@ -69,7 +68,7 @@ export class LoginService {
       action: 'LOGOUT_USER',
       entityId: userId,
       entity: 'User',
-      before: toUserMinimalSnapshot(user),
+      description: `${user.code} signed out`,
     });
   }
 
@@ -103,7 +102,7 @@ export class LoginService {
       action: 'REQUEST_PASSWORD_RESET',
       entityId: user.id,
       entity: 'User',
-      after: toUserMinimalSnapshot(user),
+      description: `${user.code} requested a password reset link`,
     });
   }
 
@@ -130,8 +129,7 @@ export class LoginService {
       action: 'RESET_PASSWORD',
       entityId: user.id,
       entity: 'User',
-      before: toUserMinimalSnapshot(user),
-      after: toUserMinimalSnapshot(result.user),
+      description: `${user.code} set a new password from a reset link`,
     });
 
     return { user: this.usersService.toUserType(result.user), token: result.token };
@@ -155,8 +153,7 @@ export class LoginService {
       action: 'CHANGE_PASSWORD',
       entityId: user.id,
       entity: 'User',
-      before: toUserMinimalSnapshot(user),
-      after: toUserMinimalSnapshot(user),
+      description: `${user.code} changed their password`,
     });
 
     return token;

@@ -93,16 +93,15 @@ export class StatusesService {
       this.eventEmitter.emitAuditLog({
         userId,
         action: 'UPDATE_COLOR_STATUS',
+        workspaceId,
         entityId: updatedStatus.id,
         entity: 'Status',
         description: `Status "${updatedStatus.name}" color updated from "${existingStatus.color ?? 'None'}" to "${updatedStatus.color ?? 'None'}"`,
         before: {
-          id: existingStatus.id,
           name: existingStatus.name,
           color: existingStatus.color,
         },
         after: {
-          id: updatedStatus.id,
           name: updatedStatus.name,
           color: updatedStatus.color,
         },
@@ -128,11 +127,11 @@ export class StatusesService {
       this.eventEmitter.emitAuditLog({
         userId,
         action: 'DELETE_STATUS',
+        workspaceId,
         entityId: removedStatus.id,
         entity: 'Status',
         description: `Status "${removedStatus.name}" has been deleted`,
         before: {
-          id: removedStatus.id,
           name: removedStatus.name,
           color: removedStatus.color,
         },

@@ -33,11 +33,7 @@ describe('TaskAssigneesRepository', () => {
       select: {
         id: true,
         title: true,
-        description: true,
-        dueDate: true,
         workspaceId: true,
-        status: { select: { id: true, name: true, color: true } },
-        category: { select: { id: true, name: true, color: true } },
       },
     });
   });

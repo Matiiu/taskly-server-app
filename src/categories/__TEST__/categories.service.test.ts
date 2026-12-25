@@ -161,7 +161,14 @@ describe('CategoriesService', () => {
       expect(categoriesRepo.findById).toHaveBeenCalledWith(WORKSPACE_ID, existing.id);
       expect(categoriesRepo.updateColor).toHaveBeenCalledWith(existing.id, '#ffffff');
       expect(appEventEmitter.emitAuditLog).toHaveBeenCalledWith(
-        expect.objectContaining({ userId: USER_ID, action: 'UPDATE_COLOR_CATEGORY' }),
+        expect.objectContaining({
+          userId: USER_ID,
+          action: 'UPDATE_COLOR_CATEGORY',
+          workspaceId: WORKSPACE_ID,
+          description: `Category "${existing.name}" color updated from "#000000" to "#ffffff"`,
+          before: { name: existing.name, color: '#000000' },
+          after: { name: existing.name, color: '#ffffff' },
+        }),
       );
     });
 
@@ -195,7 +202,13 @@ describe('CategoriesService', () => {
       expect(result).toEqual(service.toCategoryType(category));
       expect(categoriesRepo.delete).toHaveBeenCalledWith(category.id);
       expect(appEventEmitter.emitAuditLog).toHaveBeenCalledWith(
-        expect.objectContaining({ userId: USER_ID, action: 'DELETE_CATEGORY' }),
+        expect.objectContaining({
+          userId: USER_ID,
+          action: 'DELETE_CATEGORY',
+          workspaceId: WORKSPACE_ID,
+          description: `Category "${category.name}" has been deleted`,
+          before: { name: category.name, color: category.color },
+        }),
       );
     });
 

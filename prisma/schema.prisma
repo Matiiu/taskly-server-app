@@ -31,6 +31,8 @@ enum AuditAction {
   RELEASE_USER
   CREATE_TASK
   UPDATE_TASK
+  UPDATE_TASK_STATUS
+  UPDATE_TASK_CATEGORY
   INACTIVATE_TASK
   CREATE_COMMENT
   UPDATE_COMMENT
@@ -93,6 +95,7 @@ enum WorkspacePermission {
   TASK_ASSIGN
   COMMENT_CREATE
   COMMENT_DELETE_ANY
+  VIEW_WORKSPACE_HISTORY
 }
 
 enum TaskPermission {
@@ -101,6 +104,7 @@ enum TaskPermission {
   TASK_ASSIGN
   COMMENT_CREATE
   COMMENT_DELETE_ANY
+  VIEW_TASK_HISTORY
 }
 
 // ----------------------------
@@ -112,9 +116,11 @@ model AuditLog {
   action      AuditAction
   entity      AuditEntity
   entityId    String // primary affected record id
-  before      Json? // snapshot before the change
-  after       Json? // snapshot after the change
-  description String?
+  // Empty for account actions. Not a foreign key, like entityId: the history outlives the workspace
+  workspaceId String?
+  before      Json? // old values: only the changed fields on updates
+  after       Json? // new values: only the changed fields on updates
+  description String // what happened, in words
   ipAddress   String?
   userAgent   String?
   createdAt   DateTime    @default(now())
@@ -124,6 +130,7 @@ model AuditLog {
 
   @@index([userId])
   @@index([createdAt])
+  @@index([workspaceId, createdAt]) // history of a workspace
   @@index([entity, entityId]) // query all logs for a specific record
   @@index([action]) // filter by action type
 }

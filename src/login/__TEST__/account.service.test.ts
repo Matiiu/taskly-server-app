@@ -87,6 +87,7 @@ describe('AccountService', () => {
       expect(appEventEmitterMock.emitAuditLog).toHaveBeenCalledWith(
         expect.objectContaining({
           action: 'INACTIVATE_USER',
+          description: `${user.code} deleted their account`,
           userId: user.id,
           entity: 'User',
           entityId: user.id,
@@ -155,6 +156,7 @@ describe('AccountService', () => {
       expect(appEventEmitterMock.emitAuditLog).toHaveBeenCalledWith(
         expect.objectContaining({
           action: 'REACTIVATE_USER',
+          description: `${user.code} recovered their account`,
           userId: user.id,
           before: null,
           after: toUserSnapshot(reactivated),

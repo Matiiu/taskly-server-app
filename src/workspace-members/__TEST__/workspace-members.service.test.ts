@@ -9,14 +9,8 @@ import { buildSafeUser } from '@/common/testing/users/factories/users.factory';
 import { createUsersServiceMock } from '@/common/testing/users/mocks/users-service.mock';
 import { buildWorkspace } from '@/common/testing/workspace/factories/workspace.factory';
 import { createWorkspaceServiceMock } from '@/common/testing/workspace/mocks/workspace-service.mock';
-import {
-  buildMember,
-  buildMemberType,
-} from '@/common/testing/workspace-members/factories/workspace-members.factory';
-import {
-  buildWorkspaceRole,
-  buildWorkspaceRoleType,
-} from '@/common/testing/workspace-roles/factories/workspace-roles.factory';
+import { buildMember } from '@/common/testing/workspace-members/factories/workspace-members.factory';
+import { buildWorkspaceRole } from '@/common/testing/workspace-roles/factories/workspace-roles.factory';
 import { createWorkspaceRolesServiceMock } from '@/common/testing/workspace-roles/mocks/workspace-roles-service.mock';
 import { Prisma } from 'generated/prisma/client';
 
@@ -61,7 +55,6 @@ describe('WorkspaceMembersService', () => {
     };
 
     workspaceService.findByIdOrThrow.mockResolvedValue(buildWorkspace({ ownerId: OWNER_ID }));
-    workspaceRolesService.toWorkspaceRoleType.mockReturnValue(buildWorkspaceRoleType());
 
     service = new WorkspaceMembersService(
       membersRepo as never,
@@ -76,13 +69,12 @@ describe('WorkspaceMembersService', () => {
   });
 
   describe('findMany', () => {
-    it('uses the default pagination and leaves out the email', async () => {
+    it('uses the default pagination and returns the members as they were read', async () => {
       membersRepo.findPage.mockResolvedValue({ members: [buildMember()], total: 1 });
 
       const result = await service.findMany(WORKSPACE_ID);
 
-      expect(result).toEqual({ members: [buildMemberType()], meta: createPaginationMetaMock() });
-      expect(result.members[0].user).not.toHaveProperty('email');
+      expect(result).toEqual({ members: [buildMember()], meta: createPaginationMetaMock() });
       expect(membersRepo.findPage).toHaveBeenCalledWith({
         workspaceId: WORKSPACE_ID,
         page: 1,
@@ -125,7 +117,7 @@ describe('WorkspaceMembersService', () => {
     });
 
     it('adds the user with the role, logs it and returns the member', async () => {
-      await expect(service.add(OWNER_ID, WORKSPACE_ID, input)).resolves.toEqual(buildMemberType());
+      await expect(service.add(OWNER_ID, WORKSPACE_ID, input)).resolves.toEqual(buildMember());
 
       expect(workspaceRolesService.findInWorkspaceOrThrow).toHaveBeenCalledWith(
         WORKSPACE_ID,
@@ -145,6 +137,7 @@ describe('WorkspaceMembersService', () => {
       expect(eventEmitter.emitAuditLog).toHaveBeenCalledWith({
         userId: OWNER_ID,
         action: 'ADD_WORKSPACE_MEMBER',
+        workspaceId: WORKSPACE_ID,
         entityId: WORKSPACE_ID,
         entity: 'WorkspaceMember',
         description: '@janesmith was added to workspace "My workspace" as "Lead"',
@@ -195,7 +188,7 @@ describe('WorkspaceMembersService', () => {
       taskAssigneesService.removeAllInWorkspace.mockResolvedValue(['task-1']);
 
       await expect(service.remove(OWNER_ID, WORKSPACE_ID, MEMBER_ID)).resolves.toEqual(
-        buildMemberType(),
+        buildMember(),
       );
 
       expect(membersRepo.delete).toHaveBeenCalledWith(WORKSPACE_ID, MEMBER_ID, tx);
@@ -207,6 +200,7 @@ describe('WorkspaceMembersService', () => {
       expect(eventEmitter.emitAuditLog).toHaveBeenCalledWith({
         userId: OWNER_ID,
         action: 'REMOVE_WORKSPACE_MEMBER',
+        workspaceId: WORKSPACE_ID,
         entityId: WORKSPACE_ID,
         entity: 'WorkspaceMember',
         description: '@janesmith was removed from workspace "My workspace"',
@@ -240,7 +234,7 @@ describe('WorkspaceMembersService', () => {
     membersRepo.delete.mockResolvedValue(true);
     taskAssigneesService.removeAllInWorkspace.mockResolvedValue([]);
 
-    await expect(service.leave(MEMBER_ID, WORKSPACE_ID)).resolves.toEqual(buildMemberType());
+    await expect(service.leave(MEMBER_ID, WORKSPACE_ID)).resolves.toEqual(buildMember());
 
     expect(membersRepo.delete).toHaveBeenCalledWith(WORKSPACE_ID, MEMBER_ID, tx);
     expect(eventEmitter.emitAuditLog).toHaveBeenCalledWith(

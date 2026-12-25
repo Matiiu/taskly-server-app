@@ -50,6 +50,7 @@ export class RegistrationService {
       action: 'REGISTER_USER',
       entityId: createdUser.id,
       entity: 'User',
+      description: `${createdUser.code} created an account`,
       after: toUserSnapshot(createdUser),
     });
     // After the commit, so the background seeding never runs for a rolled-back workspace

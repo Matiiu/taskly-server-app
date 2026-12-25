@@ -29,8 +29,7 @@ const createWorkspaceRolesRepositoryMock = () => ({
 const uniqueViolation = () =>
   new Prisma.PrismaClientKnownRequestError('unique', { code: 'P2002', clientVersion: 'x' });
 
-const toSnapshot = ({ id, name, description, permissions } = buildWorkspaceRole()) => ({
-  id,
+const toSnapshot = ({ name, description, permissions } = buildWorkspaceRole()) => ({
   name,
   description,
   permissions,
@@ -82,6 +81,14 @@ describe('WorkspaceRolesService', () => {
       workspaceRolesRepo.createMany.mockResolvedValue(DEFAULT_WORKSPACE_ROLES.length - 1);
 
       await expect(service.createDefaultWorkspaceRoles(WORKSPACE_ID)).resolves.toBe(false);
+    });
+
+    it('lets only the default Admin role see the workspace history', () => {
+      const names = DEFAULT_WORKSPACE_ROLES.filter(({ permissions }) =>
+        (permissions as readonly string[]).includes('VIEW_WORKSPACE_HISTORY'),
+      ).map(({ name }) => name);
+
+      expect(names).toEqual(['Admin']);
     });
   });
 
@@ -163,6 +170,7 @@ describe('WorkspaceRolesService', () => {
         expect.objectContaining({
           userId: USER_ID,
           action: 'CREATE_WORKSPACE_ROLE',
+          workspaceId: WORKSPACE_ID,
           entityId: ROLE_ID,
           entity: 'WorkspaceRole',
           after: toSnapshot(role),
@@ -208,6 +216,7 @@ describe('WorkspaceRolesService', () => {
       expect(eventEmitter.emitAuditLog).toHaveBeenCalledWith(
         expect.objectContaining({
           action: 'UPDATE_WORKSPACE_ROLE',
+          workspaceId: WORKSPACE_ID,
           before: toSnapshot(),
           after: toSnapshot(updated),
         }),
@@ -269,7 +278,11 @@ describe('WorkspaceRolesService', () => {
       );
       expect(workspaceRolesRepo.delete).toHaveBeenCalledWith(ROLE_ID);
       expect(eventEmitter.emitAuditLog).toHaveBeenCalledWith(
-        expect.objectContaining({ action: 'DELETE_WORKSPACE_ROLE', before: toSnapshot() }),
+        expect.objectContaining({
+          action: 'DELETE_WORKSPACE_ROLE',
+          workspaceId: WORKSPACE_ID,
+          before: toSnapshot(),
+        }),
       );
     });
 

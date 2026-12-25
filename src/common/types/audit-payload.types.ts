@@ -1,6 +1,6 @@
-// common/types/audit-payload.types.ts
-import type { AuditLog } from 'generated/prisma/client';
+import type { PublicUserType } from '@/users/entities/public-user.type';
 import type {
+  AuditLog,
   User,
   Task,
   Status,
@@ -11,10 +11,15 @@ import type {
   WorkspaceRole,
 } from 'generated/prisma/client';
 
-// Reusable snapshots
+/*
+ * Snapshots only have fields that can change, plus what is needed to understand them (the task of
+ * a comment). The record itself is already identified by `entityId`.
+ * Everything about workspaces and tasks may be read by other people, so it never has contact
+ * or identity data. That only appears in the logs of the user's own account.
+ */
+
 export type UserSnapshot = Pick<
   User,
-  | 'id'
   | 'name'
   | 'firstSurname'
   | 'secondSurname'
@@ -24,44 +29,27 @@ export type UserSnapshot = Pick<
   | 'email'
   | 'phoneNumber'
   | 'phoneCountryCode'
-  | 'source'
->;
-export type UserMinimalSnapshot = Pick<
-  User,
-  'id' | 'email' | 'code' | 'name' | 'firstSurname' | 'secondSurname'
 >;
 
-type TaskSnapshot = Pick<Task, 'id' | 'title' | 'description' | 'dueDate'> & {
-  status: StatusSnapshot | null;
-  category: CategorySnapshot | null;
-};
-type TaskAssignedSnapshot = {
-  task: TaskSnapshot;
-  assignedUser: UserMinimalSnapshot;
-  role: TaskRoleMinimalSnapshot;
-};
-type TaskUnassignedSnapshot = {
-  task: TaskSnapshot;
-  unassignedUser: UserMinimalSnapshot;
-  role: TaskRoleMinimalSnapshot;
+export type TaskSnapshot = Pick<Task, 'title' | 'description' | 'dueDate'>;
+type TaskStatusSnapshot = { status: Pick<Status, 'id' | 'name'> | null };
+type TaskCategorySnapshot = { category: Pick<Category, 'id' | 'name'> | null };
+
+type TaskAssigneeSnapshot = {
+  task: Pick<Task, 'id' | 'title'>;
+  assignee: PublicUserType;
+  role: Pick<TaskRole, 'id' | 'name'>;
 };
 
-export type WorkspaceSnapshot = Pick<
-  Workspace,
-  'id' | 'name' | 'code' | 'taskPrefix' | 'description' | 'isDefault' | 'ownerId'
->;
+export type WorkspaceSnapshot = Pick<Workspace, 'name' | 'taskPrefix' | 'description'>;
 
-export type TaskRoleSnapshot = Pick<TaskRole, 'id' | 'name' | 'description' | 'permissions'>;
-type TaskRoleMinimalSnapshot = Pick<TaskRole, 'id' | 'name'>;
+export type TaskRoleSnapshot = Pick<TaskRole, 'name' | 'description' | 'permissions'>;
 
-export type WorkspaceRoleSnapshot = Pick<
-  WorkspaceRole,
-  'id' | 'name' | 'description' | 'permissions'
->;
+export type WorkspaceRoleSnapshot = Pick<WorkspaceRole, 'name' | 'description' | 'permissions'>;
 
 type WorkspaceMemberSnapshot = {
   workspace: Pick<Workspace, 'id' | 'name'>;
-  member: UserMinimalSnapshot;
+  member: PublicUserType;
   role: Pick<WorkspaceRole, 'id' | 'name'>;
 };
 type WorkspaceMemberRemovedSnapshot = WorkspaceMemberSnapshot & {
@@ -69,19 +57,19 @@ type WorkspaceMemberRemovedSnapshot = WorkspaceMemberSnapshot & {
   unassignedTaskIds: Task['id'][];
 };
 
-type StatusSnapshot = Pick<Status, 'id' | 'name' | 'color'>;
+type StatusSnapshot = Pick<Status, 'name' | 'color'>;
 
-type CategorySnapshot = Pick<Category, 'id' | 'name' | 'color'>;
+type CategorySnapshot = Pick<Category, 'name' | 'color'>;
 
-type CommentSnapshot = Pick<Comment, 'id' | 'content' | 'taskId' | 'edited' | 'active'>;
+export type CommentSnapshot = Pick<Comment, 'content' | 'taskId'>;
 
 export type AuditChangeMap = {
-  // Login actions — minimal info is enough
-  LOGIN_USER: { before: null; after: UserMinimalSnapshot };
-  LOGOUT_USER: { before: UserMinimalSnapshot; after: null };
-  REQUEST_PASSWORD_RESET: { before: null; after: UserMinimalSnapshot };
-  RESET_PASSWORD: { before: UserMinimalSnapshot; after: UserMinimalSnapshot };
-  CHANGE_PASSWORD: { before: UserMinimalSnapshot; after: UserMinimalSnapshot };
+  // Login actions — no field changes, so the description says it all
+  LOGIN_USER: { before: null; after: null };
+  LOGOUT_USER: { before: null; after: null };
+  REQUEST_PASSWORD_RESET: { before: null; after: null };
+  RESET_PASSWORD: { before: null; after: null };
+  CHANGE_PASSWORD: { before: null; after: null };
 
   // User actions — full snapshot
   REGISTER_USER: { before: null; after: UserSnapshot };
@@ -94,24 +82,26 @@ export type AuditChangeMap = {
 
   // Task actions - full snapshot
   CREATE_TASK: { before: null; after: TaskSnapshot };
-  INACTIVATE_TASK: { before: TaskSnapshot; after: TaskSnapshot };
+  INACTIVATE_TASK: { before: TaskSnapshot; after: null };
   UPDATE_TASK: { before: TaskSnapshot; after: TaskSnapshot };
+  UPDATE_TASK_STATUS: { before: TaskStatusSnapshot; after: TaskStatusSnapshot };
+  UPDATE_TASK_CATEGORY: { before: TaskCategorySnapshot; after: TaskCategorySnapshot };
 
   // Comment actions
   CREATE_COMMENT: { before: null; after: CommentSnapshot };
   UPDATE_COMMENT: { before: CommentSnapshot; after: CommentSnapshot };
-  INACTIVATE_COMMENT: { before: CommentSnapshot; after: CommentSnapshot };
+  INACTIVATE_COMMENT: { before: CommentSnapshot; after: null };
 
   // Task assignee actions
-  ASSIGN_TASK: { before: null; after: TaskAssignedSnapshot };
-  UNASSIGN_TASK: { before: TaskUnassignedSnapshot; after: null };
+  ASSIGN_TASK: { before: null; after: TaskAssigneeSnapshot };
+  UNASSIGN_TASK: { before: TaskAssigneeSnapshot; after: null };
 
   // Status actions
-  UPDATE_COLOR_STATUS: { before: StatusSnapshot | null; after: StatusSnapshot };
+  UPDATE_COLOR_STATUS: { before: StatusSnapshot; after: StatusSnapshot };
   DELETE_STATUS: { before: StatusSnapshot; after: null };
 
   // Category actions
-  UPDATE_COLOR_CATEGORY: { before: CategorySnapshot | null; after: CategorySnapshot };
+  UPDATE_COLOR_CATEGORY: { before: CategorySnapshot; after: CategorySnapshot };
   DELETE_CATEGORY: { before: CategorySnapshot; after: null };
 
   // Workspace actions
@@ -134,14 +124,26 @@ export type AuditChangeMap = {
   DELETE_TASK_ROLE: { before: TaskRoleSnapshot; after: null };
 };
 
+/** Actions on the user's own account: the only ones that don't belong to a workspace. */
+type AccountAction =
+  | 'LOGIN_USER'
+  | 'LOGOUT_USER'
+  | 'REQUEST_PASSWORD_RESET'
+  | 'RESET_PASSWORD'
+  | 'CHANGE_PASSWORD'
+  | 'REGISTER_USER'
+  | 'INACTIVATE_USER'
+  | 'REACTIVATE_USER'
+  | 'RELEASE_USER'
+  | 'UPDATE_USER';
+
 export type EmitAuditLogInput<A extends keyof AuditChangeMap> = {
   userId: AuditLog['userId'];
   action: A;
   entityId: AuditLog['entityId'];
   entity: AuditLog['entity'];
-  description?: AuditLog['description'];
+  /** What happened, in words. Never put contact or identity data in it. */
+  description: AuditLog['description'];
   before?: AuditChangeMap[A]['before'];
   after?: AuditChangeMap[A]['after'];
-  ipAddress?: AuditLog['ipAddress'];
-  userAgent?: AuditLog['userAgent'];
-};
+} & (A extends AccountAction ? { workspaceId?: null } : { workspaceId: Workspace['id'] });

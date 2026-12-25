@@ -15,6 +15,7 @@ import type { SafeUser } from '@/users/types/users.type';
 import { toPublicUserType } from '@/users/utils/public-user.util';
 import { toUserSnapshot } from '@/users/utils/user-snapshot.util';
 import { assertCanActOnUser, assertIsAdmin } from '@/users/utils/user-access.util';
+import { changedFields } from '@/common/utils/changes.util';
 import { isUniqueViolation } from '@/prisma/prisma.errors';
 import { UserNotFoundException } from '@/common/exceptions/user-not-found.exception';
 
@@ -160,13 +161,16 @@ export class UsersService {
         phoneCountryCode: input.phoneCountryCode,
       });
 
+      const before = toUserSnapshot(target);
+      const after = toUserSnapshot(updatedUser);
       this.eventEmitter.emitAuditLog({
         userId: actor.id,
         action: 'UPDATE_USER',
         entityId: target.id,
         entity: 'User',
-        before: toUserSnapshot(target),
-        after: toUserSnapshot(updatedUser),
+        description: `Profile of ${target.code} was updated: ${changedFields(before, after).join(', ')}`,
+        before,
+        after,
       });
 
       return this.toUserType(updatedUser);
