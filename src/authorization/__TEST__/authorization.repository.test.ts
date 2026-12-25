@@ -102,6 +102,45 @@ describe('AuthorizationRepository', () => {
     });
   });
 
+  describe('findWorkspaceAccess', () => {
+    it('reads the active workspace with only the membership of the user', async () => {
+      prisma.workspace.findFirst.mockResolvedValue({ ownerId: 'user-1', members: [] });
+
+      await expect(repository.findWorkspaceAccess('ws-1', 'user-1')).resolves.toEqual({
+        isOwner: true,
+        permissions: [],
+      });
+      expect(prisma.workspace.findFirst).toHaveBeenCalledWith({
+        where: { id: 'ws-1', active: true },
+        select: {
+          ownerId: true,
+          members: {
+            where: { userId: 'user-1' },
+            select: { role: { select: { permissions: true } } },
+          },
+        },
+      });
+    });
+
+    it('returns the permissions of the member role', async () => {
+      prisma.workspace.findFirst.mockResolvedValue({
+        ownerId: 'other',
+        members: [{ role: { permissions: ['TASK_CREATE', 'ROLE_MANAGE'] } }],
+      });
+
+      await expect(repository.findWorkspaceAccess('ws-1', 'user-1')).resolves.toEqual({
+        isOwner: false,
+        permissions: ['TASK_CREATE', 'ROLE_MANAGE'],
+      });
+    });
+
+    it('returns null when there is no active workspace', async () => {
+      prisma.workspace.findFirst.mockResolvedValue(null);
+
+      await expect(repository.findWorkspaceAccess('ws-1', 'user-1')).resolves.toBeNull();
+    });
+  });
+
   describe('findAuthorizedTask', () => {
     const base = { taskId: 'task-1', userId: 'user-1' };
 

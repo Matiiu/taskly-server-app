@@ -1,5 +1,5 @@
 export const createUsersServiceMock = () => ({
-  findMany: jest.fn(),
+  search: jest.fn(),
   findByCode: jest.fn(),
   findById: jest.fn(),
   findByIdOrThrow: jest.fn(),

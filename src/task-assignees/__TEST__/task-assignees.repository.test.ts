@@ -29,17 +29,40 @@ describe('TaskAssigneesRepository', () => {
     await repository.findOwnedTask(USER_ID, TASK_ID);
 
     expect(prisma.task.findFirst).toHaveBeenCalledWith({
-      where: { id: TASK_ID, createdById: USER_ID, active: true },
+      where: { id: TASK_ID, createdById: USER_ID, active: true, workspace: { active: true } },
       select: {
         id: true,
         title: true,
-        description: true,
-        dueDate: true,
         workspaceId: true,
-        status: { select: { id: true, name: true, color: true } },
-        category: { select: { id: true, name: true, color: true } },
       },
     });
+  });
+
+  it('findAssignedTask only matches active tasks the user is assigned to', async () => {
+    await repository.findAssignedTask(ASSIGNEE_ID, TASK_ID);
+
+    expect(prisma.task.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          id: TASK_ID,
+          assignees: { some: { userId: ASSIGNEE_ID } },
+          active: true,
+          workspace: { active: true },
+        },
+      }),
+    );
+  });
+
+  it('deleteAllInWorkspace removes the user from its tasks and returns their ids', async () => {
+    prisma.taskAssignee.findMany.mockResolvedValue([{ taskId: 'task-1' }, { taskId: 'task-2' }]);
+
+    await expect(repository.deleteAllInWorkspace('workspace-id-1', ASSIGNEE_ID)).resolves.toEqual([
+      'task-1',
+      'task-2',
+    ]);
+    const where = { userId: ASSIGNEE_ID, task: { workspaceId: 'workspace-id-1' } };
+    expect(prisma.taskAssignee.findMany).toHaveBeenCalledWith({ where, select: { taskId: true } });
+    expect(prisma.taskAssignee.deleteMany).toHaveBeenCalledWith({ where });
   });
 
   it('findByTaskAndUser uses the (taskId, userId) key and selects the user and role', async () => {

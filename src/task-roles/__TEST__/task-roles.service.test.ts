@@ -32,8 +32,7 @@ const uniqueViolation = () =>
   });
 
 /** The task role as the audit log stores it. */
-const toSnapshot = ({ id, name, description, permissions }: TaskRole) => ({
-  id,
+const toSnapshot = ({ name, description, permissions }: TaskRole) => ({
   name,
   description,
   permissions,
@@ -88,6 +87,10 @@ describe('TaskRolesService', () => {
       taskRolesRepo.createMany.mockResolvedValue(DEFAULT_TASK_ROLES.length - 1);
 
       await expect(service.createDefaultTaskRoles(WORKSPACE_ID)).resolves.toBe(false);
+    });
+
+    it.each(DEFAULT_TASK_ROLES)('lets the default $name role see the history', (role) => {
+      expect(role.permissions).toContain('VIEW_TASK_HISTORY');
     });
   });
 
@@ -166,10 +169,10 @@ describe('TaskRolesService', () => {
         expect.objectContaining({
           userId: USER_ID,
           action: 'CREATE_TASK_ROLE',
+          workspaceId: WORKSPACE_ID,
           entityId: created.id,
           entity: 'TaskRole',
           after: {
-            id: created.id,
             name: created.name,
             description: null,
             permissions: created.permissions,
@@ -210,6 +213,7 @@ describe('TaskRolesService', () => {
         expect.objectContaining({
           userId: USER_ID,
           action: 'UPDATE_TASK_ROLE',
+          workspaceId: WORKSPACE_ID,
           before: toSnapshot(existing),
           after: toSnapshot(updated),
         }),
@@ -259,6 +263,7 @@ describe('TaskRolesService', () => {
         expect.objectContaining({
           userId: USER_ID,
           action: 'DELETE_TASK_ROLE',
+          workspaceId: WORKSPACE_ID,
           before: toSnapshot(taskRole),
         }),
       );

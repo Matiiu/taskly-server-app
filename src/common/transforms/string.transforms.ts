@@ -44,6 +44,12 @@ export const NormalizeName = () =>
     return name ? toNameCase(name) : null;
   });
 
+/** " home " → "HOME" */
+export const TrimUpperCase = () =>
+  Transform(({ value }: { value: unknown }) =>
+    isString(value) ? value.trim().toUpperCase() : value,
+  );
+
 /** " Mateo@X.com " → "mateo@x.com" */
 export const TrimLowerCase = () =>
   Transform(({ value }: { value: unknown }) =>

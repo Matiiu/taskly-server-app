@@ -1,10 +1,4 @@
-import {
-  Injectable,
-  Logger,
-  BadRequestException,
-  ConflictException,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, Logger, BadRequestException, NotFoundException } from '@nestjs/common';
 
 import { AppEventEmitterService } from '@/common/event-emitter.service';
 import type { Category, User, Workspace } from 'generated/prisma/client';
@@ -48,25 +42,29 @@ export class CategoriesService {
   }
 
   /**
-   * Creates a category in the workspace.
-   * Throws ConflictException when one already exists with the given id or name.
+   * The category a task is being moved to: the one with the given id (404 if it isn't in the
+   * workspace), else the one with that name, which is created when it doesn't exist yet.
    */
-  async create(workspaceId: Workspace['id'], input: UpdateTaskCategoryInput): Promise<Category> {
+  async findOrCreate(
+    workspaceId: Workspace['id'],
+    input: UpdateTaskCategoryInput,
+  ): Promise<Category> {
     const { id, name } = input;
 
-    const existingCategory =
-      (id ? await this.categoriesRepo.findById(workspaceId, id) : null) ??
-      (await this.categoriesRepo.findByName(workspaceId, name));
+    if (id) return this.findInWorkspaceOrThrow(workspaceId, id);
+    if (!name) throw new BadRequestException('Category id or name is required');
 
-    if (existingCategory) {
-      throw new ConflictException(`Category ${existingCategory.name} already exists`);
-    }
+    const existingCategory = await this.categoriesRepo.findByName(workspaceId, name);
+    if (existingCategory) return existingCategory;
 
     try {
       return await this.categoriesRepo.create({ workspaceId, name, color: COLORS.DEFAULT_INITIAL });
     } catch (e) {
-      // Another request created the same name between the check and the insert
-      if (isUniqueViolation(e)) throw new ConflictException(`Category ${name} already exists`);
+      // Another request created the same name between the check and the insert: use that one
+      const concurrentCategory = isUniqueViolation(e)
+        ? await this.categoriesRepo.findByName(workspaceId, name)
+        : null;
+      if (concurrentCategory) return concurrentCategory;
       throw e;
     }
   }
@@ -85,16 +83,15 @@ export class CategoriesService {
       this.eventEmitter.emitAuditLog({
         userId,
         action: 'UPDATE_COLOR_CATEGORY',
+        workspaceId,
         entityId: updatedCategory.id,
         entity: 'Category',
         description: `Category "${updatedCategory.name}" color updated from "${existingCategory.color ?? 'None'}" to "${updatedCategory.color ?? 'None'}"`,
         before: {
-          id: existingCategory.id,
           name: existingCategory.name,
           color: existingCategory.color,
         },
         after: {
-          id: updatedCategory.id,
           name: updatedCategory.name,
           color: updatedCategory.color,
         },
@@ -120,11 +117,11 @@ export class CategoriesService {
       this.eventEmitter.emitAuditLog({
         userId,
         action: 'DELETE_CATEGORY',
+        workspaceId,
         entityId: removedCategory.id,
         entity: 'Category',
         description: `Category "${removedCategory.name}" has been deleted`,
         before: {
-          id: removedCategory.id,
           name: removedCategory.name,
           color: removedCategory.color,
         },

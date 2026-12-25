@@ -12,8 +12,17 @@ export const createPrismaMock = () => ({
   revokedToken: {
     upsert: jest.fn(),
   },
-  workspace: {
+  passwordResetToken: {
+    create: jest.fn(),
     findFirst: jest.fn(),
+    updateMany: jest.fn(),
+  },
+  workspace: {
+    create: jest.fn(),
+    findUnique: jest.fn(),
+    findFirst: jest.fn(),
+    findMany: jest.fn(),
+    update: jest.fn(),
   },
   task: {
     create: jest.fn(),
@@ -51,6 +60,7 @@ export const createPrismaMock = () => ({
     findMany: jest.fn(),
     count: jest.fn(),
     delete: jest.fn(),
+    deleteMany: jest.fn(),
   },
   taskRole: {
     findMany: jest.fn(),
@@ -62,8 +72,20 @@ export const createPrismaMock = () => ({
     delete: jest.fn(),
   },
   workspaceRole: {
+    findMany: jest.fn(),
+    count: jest.fn(),
     findFirst: jest.fn(),
     createMany: jest.fn(),
+    create: jest.fn(),
+    update: jest.fn(),
+    delete: jest.fn(),
+  },
+  workspaceMember: {
+    findMany: jest.fn(),
+    count: jest.fn(),
+    findUnique: jest.fn(),
+    create: jest.fn(),
+    deleteMany: jest.fn(),
   },
   comment: {
     findFirst: jest.fn(),
@@ -81,5 +103,7 @@ export const createPrismaMock = () => ({
   },
   auditLog: {
     create: jest.fn(),
+    findMany: jest.fn(),
+    count: jest.fn(),
   },
 });

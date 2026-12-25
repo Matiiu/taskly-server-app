@@ -1,0 +1,6 @@
+-- AlterEnum
+ALTER TYPE "AuditAction" ADD VALUE 'ADMIN_ACTIVATE_USER';
+ALTER TYPE "AuditAction" ADD VALUE 'ADMIN_DEACTIVATE_USER';
+
+-- AlterTable
+ALTER TABLE "User" ADD COLUMN "deactivatedByAdmin" BOOLEAN NOT NULL DEFAULT false;

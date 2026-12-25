@@ -5,9 +5,9 @@ import { AuditAction, AuditEntity } from 'generated/prisma/enums';
 
 type TCreateAuditLogInput = Pick<
   AuditLog,
-  'userId' | 'action' | 'entityId' | 'entity' | 'after' | 'before'
+  'userId' | 'action' | 'entityId' | 'entity' | 'description' | 'after' | 'before'
 > & {
-  description?: AuditLog['description'];
+  workspaceId?: AuditLog['workspaceId'];
   ipAddress?: AuditLog['ipAddress'];
   userAgent?: AuditLog['userAgent'];
 };
@@ -26,14 +26,17 @@ export class CreateAuditLogInput implements TCreateAuditLogInput {
   @Field(() => AuditEntity)
   entity: AuditLog['entity'];
 
-  @Field(() => String, { nullable: true })
-  description?: AuditLog['description'];
+  @Field(() => String)
+  description: AuditLog['description'];
 
   @Field(() => String)
   before: AuditLog['before'];
 
   @Field(() => String)
   after: AuditLog['after'];
+
+  @Field(() => String, { nullable: true })
+  workspaceId?: AuditLog['workspaceId'];
 
   @Field(() => String, { nullable: true })
   ipAddress?: AuditLog['ipAddress'];

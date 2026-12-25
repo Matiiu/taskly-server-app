@@ -1,4 +1,8 @@
+import type { WorkspaceRoleType } from '@/workspace-roles/entities/workspace-role.type';
 import type { WorkspaceRole } from 'generated/prisma/client';
+
+export const WORKSPACE_ROLE_NAME_MAX_LENGTH = 50;
+export const WORKSPACE_ROLE_DESCRIPTION_MAX_LENGTH = 255;
 
 /**
  * Seeded in every new workspace as system roles (they can't be edited or deleted).
@@ -21,6 +25,7 @@ export const DEFAULT_WORKSPACE_ROLES = [
       'TASK_ASSIGN',
       'COMMENT_CREATE',
       'COMMENT_DELETE_ANY',
+      'VIEW_WORKSPACE_HISTORY',
     ],
   },
   {
@@ -34,3 +39,14 @@ export const DEFAULT_WORKSPACE_ROLES = [
     permissions: [],
   },
 ] as const satisfies readonly Pick<WorkspaceRole, 'name' | 'description' | 'permissions'>[];
+
+/** Reads only what the API returns. `satisfies` keeps it in step with WorkspaceRoleType. */
+export const WORKSPACE_ROLE_SELECT = {
+  id: true,
+  name: true,
+  description: true,
+  permissions: true,
+  isSystem: true,
+  createdAt: true,
+  updatedAt: true,
+} as const satisfies Record<keyof WorkspaceRoleType, true>;

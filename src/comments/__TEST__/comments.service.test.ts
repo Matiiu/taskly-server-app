@@ -49,6 +49,23 @@ describe('CommentsService', () => {
       expect(result.meta).toEqual(meta);
     });
 
+    it('only accepts an active task of an active workspace, created by or assigned to the user', async () => {
+      prisma.task.findFirst.mockResolvedValue(null);
+
+      await expect(service.findManyByTask('user-1', 'task-id-1')).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(prisma.task.findFirst).toHaveBeenCalledWith({
+        where: {
+          id: 'task-id-1',
+          active: true,
+          workspace: { active: true },
+          OR: [{ createdById: 'user-1' }, { assignees: { some: { userId: 'user-1' } } }],
+        },
+        select: { id: true },
+      });
+    });
+
     it('throws NotFoundException when the task is not found', async () => {
       prisma.task.findFirst.mockResolvedValue(null);
 
@@ -88,7 +105,13 @@ describe('CommentsService', () => {
 
       expect(result.id).toBe(comment.id);
       expect(appEventEmitter.emitAuditLog).toHaveBeenCalledWith(
-        expect.objectContaining({ action: 'CREATE_COMMENT', entity: 'Comment' }),
+        expect.objectContaining({
+          action: 'CREATE_COMMENT',
+          workspaceId: 'workspace-id-1',
+          entity: 'Comment',
+          description: 'Comment created',
+          after: { content: comment.content, taskId: comment.taskId },
+        }),
       );
     });
 
@@ -140,7 +163,14 @@ describe('CommentsService', () => {
 
       expect(result.content).toBe('Updated');
       expect(appEventEmitter.emitAuditLog).toHaveBeenCalledWith(
-        expect.objectContaining({ action: 'UPDATE_COMMENT', entity: 'Comment' }),
+        expect.objectContaining({
+          action: 'UPDATE_COMMENT',
+          workspaceId: 'workspace-id-1',
+          entity: 'Comment',
+          description: 'Comment updated',
+          before: { content: existing.content, taskId: existing.taskId },
+          after: { content: 'Updated', taskId: existing.taskId },
+        }),
       );
     });
 
@@ -173,7 +203,14 @@ describe('CommentsService', () => {
 
       expect(result.active).toBe(false);
       expect(appEventEmitter.emitAuditLog).toHaveBeenCalledWith(
-        expect.objectContaining({ action: 'INACTIVATE_COMMENT', entity: 'Comment' }),
+        expect.objectContaining({
+          action: 'INACTIVATE_COMMENT',
+          workspaceId: 'workspace-id-1',
+          entity: 'Comment',
+          description: 'Comment inactivated',
+          before: { content: comment.content, taskId: comment.taskId },
+          after: null,
+        }),
       );
     });
 

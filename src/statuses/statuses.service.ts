@@ -1,10 +1,4 @@
-import {
-  Injectable,
-  Logger,
-  BadRequestException,
-  ConflictException,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, Logger, BadRequestException, NotFoundException } from '@nestjs/common';
 
 import { AppEventEmitterService } from '@/common/event-emitter.service';
 import type { User, Status, Workspace } from 'generated/prisma/client';
@@ -61,25 +55,26 @@ export class StatusesService {
   }
 
   /**
-   * Creates a status in the workspace.
-   * Throws ConflictException when one already exists with the given id or name.
+   * The status a task is being moved to: the one with the given id (404 if it isn't in the
+   * workspace), else the one with that name, which is created when it doesn't exist yet.
    */
-  async create(workspaceId: Workspace['id'], input: UpdateTaskStatusInput): Promise<Status> {
+  async findOrCreate(workspaceId: Workspace['id'], input: UpdateTaskStatusInput): Promise<Status> {
     const { id, name } = input;
 
-    const existingStatus =
-      (id ? await this.statusesRepo.findById(workspaceId, id) : null) ??
-      (await this.statusesRepo.findByName(workspaceId, name));
+    if (id) return this.findInWorkspaceOrThrow(workspaceId, id);
+    if (!name) throw new BadRequestException('Status id or name is required');
 
-    if (existingStatus) {
-      throw new ConflictException(`Status ${existingStatus.name} already exists`);
-    }
+    const existingStatus = await this.statusesRepo.findByName(workspaceId, name);
+    if (existingStatus) return existingStatus;
 
     try {
       return await this.statusesRepo.create({ workspaceId, name, color: COLORS.DEFAULT_INITIAL });
     } catch (e) {
-      // Another request created the same name between the check and the insert
-      if (isUniqueViolation(e)) throw new ConflictException(`Status ${name} already exists`);
+      // Another request created the same name between the check and the insert: use that one
+      const concurrentStatus = isUniqueViolation(e)
+        ? await this.statusesRepo.findByName(workspaceId, name)
+        : null;
+      if (concurrentStatus) return concurrentStatus;
       throw e;
     }
   }
@@ -98,16 +93,15 @@ export class StatusesService {
       this.eventEmitter.emitAuditLog({
         userId,
         action: 'UPDATE_COLOR_STATUS',
+        workspaceId,
         entityId: updatedStatus.id,
         entity: 'Status',
         description: `Status "${updatedStatus.name}" color updated from "${existingStatus.color ?? 'None'}" to "${updatedStatus.color ?? 'None'}"`,
         before: {
-          id: existingStatus.id,
           name: existingStatus.name,
           color: existingStatus.color,
         },
         after: {
-          id: updatedStatus.id,
           name: updatedStatus.name,
           color: updatedStatus.color,
         },
@@ -133,11 +127,11 @@ export class StatusesService {
       this.eventEmitter.emitAuditLog({
         userId,
         action: 'DELETE_STATUS',
+        workspaceId,
         entityId: removedStatus.id,
         entity: 'Status',
         description: `Status "${removedStatus.name}" has been deleted`,
         before: {
-          id: removedStatus.id,
           name: removedStatus.name,
           color: removedStatus.color,
         },

@@ -75,6 +75,27 @@ export class AuthorizationRepository {
     return workspace !== null;
   }
 
+  /** Whether the user owns the active workspace, and the permissions their member role gives them. */
+  async findWorkspaceAccess(
+    workspaceId: Workspace['id'],
+    userId: User['id'],
+    db: Db = this.prisma,
+  ): Promise<{ isOwner: boolean; permissions: WorkspacePermission[] } | null> {
+    const workspace = await db.workspace.findFirst({
+      where: { id: workspaceId, active: true },
+      select: {
+        ownerId: true,
+        members: { where: { userId }, select: { role: { select: { permissions: true } } } },
+      },
+    });
+    if (!workspace) return null;
+
+    return {
+      isOwner: workspace.ownerId === userId,
+      permissions: workspace.members.flatMap(({ role }) => role.permissions),
+    };
+  }
+
   /**
    * Loads the task when it and its workspace are active and the user is the task creator,
    * the workspace owner (each if allowed), an assignee whose task role has any of `taskPermissions`,
