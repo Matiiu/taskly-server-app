@@ -10,6 +10,7 @@ import { LoginModule } from '@/login/login.module';
 import { UsersModule } from '@/users/users.module';
 import { TasksModule } from '@/tasks/tasks.module';
 import { AuditLogModule } from '@/audit-log/audit-log.module';
+import { AdminModule } from '@/admin/admin.module';
 import { CommonModule } from '@/common/common.module';
 import { TaskAssigneesModule } from '@/task-assignees/task-assignees.module';
 import { TaskRolesModule } from '@/task-roles/task-roles.module';
@@ -39,6 +40,7 @@ import '@/common/enums/global.enum';
     TaskAssigneesModule,
     CommentsModule,
     AuditLogModule,
+    AdminModule,
   ],
 })
 export class AppModule {}

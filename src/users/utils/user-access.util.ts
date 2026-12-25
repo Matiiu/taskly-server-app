@@ -4,11 +4,11 @@ import { UserRole, type User } from 'generated/prisma/client';
 
 export const ONLY_ADMINS_MESSAGE = 'Only admins can act on other users';
 
-export const ADMIN_ONLY_MESSAGE = 'Only admins can list users';
+export const ADMIN_ONLY_MESSAGE = 'Only admins can do this';
 
-export function assertIsAdmin(actor: Pick<User, 'role'>, message = ADMIN_ONLY_MESSAGE): void {
+export function assertIsAdmin(actor: Pick<User, 'role'>): void {
   if (actor.role !== UserRole.ADMIN) {
-    throw new ForbiddenException(message);
+    throw new ForbiddenException(ADMIN_ONLY_MESSAGE);
   }
 }
 

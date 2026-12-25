@@ -3,7 +3,7 @@ import { BadRequestException, ForbiddenException } from '@nestjs/common';
 
 import { AuditLogService } from '@/audit-log/audit-log.service';
 import { AuditLogRepository } from '@/audit-log/audit-log.repository';
-import { ONLY_ADMINS_AUDIT_LOGS_MESSAGE } from '@/audit-log/constants/audit-log.constants';
+import { ADMIN_ONLY_MESSAGE } from '@/users/utils/user-access.util';
 import {
   buildAuditLogEntry,
   buildHistoryEntry,
@@ -139,7 +139,7 @@ describe('AuditLogService', () => {
 
     it('refuses anyone else without reading the logs', async () => {
       await expect(service.findMany(buildSafeUser({ role: 'USER' }))).rejects.toThrow(
-        new ForbiddenException(ONLY_ADMINS_AUDIT_LOGS_MESSAGE),
+        new ForbiddenException(ADMIN_ONLY_MESSAGE),
       );
       expect(auditLogRepo.findPage).not.toHaveBeenCalled();
     });

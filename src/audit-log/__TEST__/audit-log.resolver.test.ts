@@ -2,14 +2,10 @@ import type { GraphQLField, GraphQLObjectType, GraphQLSchema } from 'graphql';
 
 import { AuditLogResolver } from '@/audit-log/audit-log.resolver';
 import { CAN_ACTION_KEY } from '@/authorization/decorators/can.decorator';
-import {
-  buildAuditLogEntry,
-  buildHistoryEntry,
-} from '@/common/testing/audit-log/factories/audit-log.factory';
+import { buildHistoryEntry } from '@/common/testing/audit-log/factories/audit-log.factory';
 import { createAuditLogServiceMock } from '@/common/testing/audit-log/mocks/audit-log-service.mock';
 import { buildResolverSchema } from '@/common/testing/common/factories/gql-schema.factory';
 import { createPaginationMetaMock } from '@/common/testing/common/mocks/pagination.mock';
-import { buildSafeUser } from '@/common/testing/users/factories/users.factory';
 
 const TASK_ID = 'task-id-1';
 const WORKSPACE_ID = 'workspace-id-1';
@@ -53,16 +49,6 @@ describe('AuditLogResolver', () => {
     );
   });
 
-  it('findMany hands the current user to the service, which checks the role', async () => {
-    const actor = buildSafeUser({ role: 'ADMIN' });
-    const filters = { workspaceId: WORKSPACE_ID };
-    const expected = { auditLogs: [buildAuditLogEntry()], meta: createPaginationMetaMock() };
-    auditLogService.findMany.mockResolvedValue(expected);
-
-    await expect(resolver.findMany(actor, pagination, filters)).resolves.toBe(expected);
-    expect(auditLogService.findMany).toHaveBeenCalledWith(actor, pagination, filters);
-  });
-
   describe('schema', () => {
     let schema: GraphQLSchema;
 
@@ -90,11 +76,6 @@ describe('AuditLogResolver', () => {
           filters: 'HistoryFiltersInput',
         },
       ],
-      [
-        'auditLogs',
-        'PaginatedAuditLogsType!',
-        { pagination: 'PaginationArgsInput', filters: 'AuditLogsFiltersInput' },
-      ],
     ])('exposes the %s query returning %s', (name, returnType, args) => {
       const field = schema.getQueryType()?.getFields()[name];
 
@@ -103,10 +84,7 @@ describe('AuditLogResolver', () => {
       expect(argsOf(field!)).toEqual(args);
     });
 
-    it('offers the IP address and user agent only in the admin type', () => {
-      const privateFields = ['ipAddress', 'userAgent'];
-
-      expect(fieldsOf('AuditLogType')).toEqual(expect.arrayContaining(privateFields));
+    it('does not offer the IP address or user agent', () => {
       expect(fieldsOf('HistoryEntryType')).not.toEqual(
         expect.arrayContaining([expect.stringMatching(/ipAddress|userAgent/)]),
       );

@@ -4,7 +4,6 @@ import { JwtAuthGuard } from '@/login/guards/jwt-auth.guard';
 import { TargetUserGuard } from '@/users/guards/target-user.guard';
 import { UsersResolver } from '@/users/users.resolver';
 import { UsersService } from '@/users/users.service';
-import { PaginationArgsInput } from '@/common/dto/pagination-args.input';
 import { buildSafeUser, buildUserType } from '@/common/testing/users/factories/users.factory';
 import { createUsersServiceMock } from '@/common/testing/users/mocks/users-service.mock';
 
@@ -29,20 +28,6 @@ describe('UsersResolver', () => {
       .compile();
 
     resolver = module.get(UsersResolver);
-  });
-
-  describe('findMany', () => {
-    it('passes the pagination through and returns the service result', async () => {
-      const pagination: PaginationArgsInput = { page: 2, limit: 5 };
-      const page = { data: [], meta: {} };
-      usersServiceMock.findMany.mockResolvedValue(page);
-
-      const actor = buildSafeUser({ id: ACTOR_ID });
-      const result = await resolver.findMany(actor, pagination);
-
-      expect(usersServiceMock.findMany).toHaveBeenCalledWith(actor, pagination);
-      expect(result).toBe(page);
-    });
   });
 
   describe('findByCode', () => {

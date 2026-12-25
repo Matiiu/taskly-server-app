@@ -1,9 +1,6 @@
 import { Injectable, Logger, BadRequestException } from '@nestjs/common';
 import { AuditLogRepository, type AuditLogFilters } from '@/audit-log/audit-log.repository';
-import {
-  ONLY_ADMINS_AUDIT_LOGS_MESSAGE,
-  TASK_HISTORY_ENTITIES,
-} from '@/audit-log/constants/audit-log.constants';
+import { TASK_HISTORY_ENTITIES } from '@/audit-log/constants/audit-log.constants';
 import { AuditLogsFiltersInput } from '@/audit-log/dto/audit-logs-filters.input';
 import { CreateAuditLogInput } from '@/audit-log/dto/create-audit-log.input';
 import { HistoryFiltersInput } from '@/audit-log/dto/history-filters.input';
@@ -65,7 +62,7 @@ export class AuditLogService {
     { limit = LIMIT_DEFAULT, page = PAGE_DEFAULT, sortOrder = 'desc' }: PaginationArgsInput = {},
     filters: AuditLogsFiltersInput = {},
   ): Promise<PaginatedAuditLogsType> {
-    assertIsAdmin(actor, ONLY_ADMINS_AUDIT_LOGS_MESSAGE);
+    assertIsAdmin(actor);
 
     const { auditLogs, total } = await this.auditLogRepo.findPage({
       page,

@@ -7,9 +7,7 @@ import { CurrentUser } from '@/login/decorators/current-user.decorator';
 import { UsersService } from '@/users/users.service';
 import { UserType } from '@/users/entities/user.type';
 import { PublicUserType } from '@/users/entities/public-user.type';
-import { PaginatedUsersType } from '@/users/entities/paginated-users.type';
 import { UpdateUserInput } from '@/users/dto/update-user.type';
-import { PaginationArgsInput } from '@/common/dto/pagination-args.input';
 import { MutationPayload } from '@/common/entities/mutation-payload.factory';
 import { TargetUserGuard } from '@/users/guards/target-user.guard';
 import { TargetUser } from '@/users/decorators/target-user.decorator';
@@ -21,15 +19,6 @@ const UpdateUserPayload = MutationPayload('UpdateUserPayload', { user: UserType 
 @UseGuards(JwtAuthGuard)
 export class UsersResolver {
   constructor(private readonly usersService: UsersService) {}
-
-  @Query(() => PaginatedUsersType, { name: 'users' })
-  findMany(
-    @CurrentUser() actor: SafeUser,
-    @Args('pagination', { type: () => PaginationArgsInput, nullable: true })
-    pagination?: PaginationArgsInput,
-  ): Promise<PaginatedUsersType> {
-    return this.usersService.findMany(actor, pagination);
-  }
 
   @Query(() => [PublicUserType], { name: 'searchUsers' })
   search(@Args('search') search: string): Promise<PublicUserType[]> {
