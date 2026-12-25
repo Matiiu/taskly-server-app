@@ -2,12 +2,8 @@ import { Injectable, BadRequestException, ConflictException, Logger } from '@nes
 
 import { UserType } from '@/users/entities/user.type';
 import { PublicUserType } from '@/users/entities/public-user.type';
-import { PaginatedUsersType } from '@/users/entities/paginated-users.type';
-import { paginationMeta } from '@/common/utils/pagination.util';
-import { PAGE_DEFAULT, LIMIT_DEFAULT } from '@/common/constants/pagination.constants';
 import { UpdateUserInput } from '@/users/dto/update-user.type';
 import { AppEventEmitterService } from '@/common/event-emitter.service';
-import { PaginationArgsInput } from '@/common/dto/pagination-args.input';
 import { UsersRepository, type CreateUserData } from '@/users/users.repository';
 import type { Db } from '@/prisma/prisma.types';
 import type { User } from 'generated/prisma/client';
@@ -20,7 +16,7 @@ import {
   USER_SEARCH_MAX_RESULTS,
   USER_SEARCH_MIN_LENGTH,
 } from '@/users/constants/users.constants';
-import { assertCanActOnUser, assertIsAdmin } from '@/users/utils/user-access.util';
+import { assertCanActOnUser } from '@/users/utils/user-access.util';
 import { changedFields } from '@/common/utils/changes.util';
 import { isUniqueViolation } from '@/prisma/prisma.errors';
 import { UserNotFoundException } from '@/common/exceptions/user-not-found.exception';
@@ -33,21 +29,6 @@ export class UsersService {
     private readonly usersRepo: UsersRepository,
     private readonly eventEmitter: AppEventEmitterService,
   ) {}
-
-  async findMany(
-    actor: SafeUser,
-    pagination: PaginationArgsInput = {},
-  ): Promise<PaginatedUsersType> {
-    assertIsAdmin(actor);
-
-    const { limit = LIMIT_DEFAULT, page = PAGE_DEFAULT, sortOrder = 'desc' } = pagination;
-    const { users, total } = await this.usersRepo.findPage({ page, limit, sortOrder });
-
-    return {
-      users: users.map((user) => toPublicUserType(user)),
-      meta: paginationMeta(total, page, limit),
-    };
-  }
 
   /** Lets any user find people by name, surnames or code. Only the first matches, without a total. */
   async search(search: string): Promise<PublicUserType[]> {

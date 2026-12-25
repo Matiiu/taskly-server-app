@@ -1,4 +1,4 @@
-import { ConflictException, GoneException, Injectable } from '@nestjs/common';
+import { ConflictException, ForbiddenException, GoneException, Injectable } from '@nestjs/common';
 
 import { AppEventEmitterService } from '@/common/event-emitter.service';
 import { addDays } from '@/common/utils/date.util';
@@ -8,6 +8,7 @@ import { TokenService } from '@/login/token.service';
 import { PrismaService } from '@/prisma/prisma.service';
 import { ACCOUNT_RECOVERY_DAYS } from '@/users/constants/users.constants';
 import { UsersService } from '@/users/users.service';
+import { DEACTIVATED_BY_ADMIN_MESSAGE } from '@/users/utils/user-status.util';
 import { toUserSnapshot } from '@/users/utils/user-snapshot.util';
 import type { User } from 'generated/prisma/client';
 import type { SafeUser } from '@/users/types/users.type';
@@ -65,10 +66,15 @@ export class AccountService {
   /**
    * Reactivates a soft-deleted account within its recovery window. The user can't sign in
    * while inactive, so ownership is proven with email + password instead.
+   * Accounts deactivated by an admin can't be recovered here.
    * Released accounts are not found at all (see `loginRepo.findByEmail`).
    */
   async recoverAccount({ email, password }: RecoverAccountInput): Promise<string> {
     const user = await this.credentialsService.validateByEmail(email, password);
+
+    if (user.deactivatedByAdmin) {
+      throw new ForbiddenException(DEACTIVATED_BY_ADMIN_MESSAGE);
+    }
 
     await this.releaseIfRecoveryExpired(user);
 

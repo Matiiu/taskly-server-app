@@ -10,16 +10,13 @@ import { AppEventEmitterService } from '@/common/event-emitter.service';
 import { createAppEventEmitterMock } from '@/common/testing/common/mocks/app-event-emitter.mock';
 import { buildSafeUser, buildUserType } from '@/common/testing/users/factories/users.factory';
 import { toUserSnapshot } from '@/users/utils/user-snapshot.util';
-import { LIMIT_DEFAULT, PAGE_DEFAULT } from '@/common/constants/pagination.constants';
 
 const USER_ID = 'user-id-1';
 const USER_CODE = '@johndoe';
 const NEW_CODE = '@newcode';
-const ADMIN = buildSafeUser({ role: 'ADMIN' });
 const TX = { tx: true } as unknown as Db;
 
 const createUsersRepositoryMock = () => ({
-  findPage: jest.fn(),
   findById: jest.fn(),
   findByCode: jest.fn(),
   isExistingDocument: jest.fn(),
@@ -50,65 +47,6 @@ describe('UsersService', () => {
     }).compile();
 
     service = module.get(UsersService);
-  });
-
-  describe('findMany', () => {
-    it('uses default pagination and sort order when none is given', async () => {
-      const user = buildSafeUser();
-      usersRepo.findPage.mockResolvedValue({ users: [user], total: 1 });
-
-      const result = await service.findMany(ADMIN);
-
-      expect(usersRepo.findPage).toHaveBeenCalledWith({
-        page: PAGE_DEFAULT,
-        limit: LIMIT_DEFAULT,
-        sortOrder: 'desc',
-      });
-      expect(result.users).toEqual([
-        {
-          id: user.id,
-          code: user.code,
-          name: user.name,
-          firstSurname: user.firstSurname,
-          secondSurname: user.secondSurname,
-        },
-      ]);
-      expect(result.meta).toMatchObject({ total: 1, page: PAGE_DEFAULT, limit: LIMIT_DEFAULT });
-    });
-
-    it('passes explicit pagination to the repository and builds the meta', async () => {
-      usersRepo.findPage.mockResolvedValue({ users: [], total: 25 });
-
-      const result = await service.findMany(ADMIN, { page: 2, limit: 5, sortOrder: 'asc' });
-
-      expect(usersRepo.findPage).toHaveBeenCalledWith({ page: 2, limit: 5, sortOrder: 'asc' });
-      expect(result.meta).toMatchObject({
-        total: 25,
-        page: 2,
-        limit: 5,
-        totalPages: 5,
-        hasNextPage: true,
-        hasPreviousPage: true,
-      });
-    });
-
-    it('does not expose the password in the mapped users', async () => {
-      usersRepo.findPage.mockResolvedValue({
-        users: [{ ...buildSafeUser(), password: 'secret' }],
-        total: 1,
-      });
-
-      const result = await service.findMany(ADMIN);
-
-      expect(result.users[0]).not.toHaveProperty('password');
-    });
-
-    it('rejects a non-admin without reading any user', async () => {
-      await expect(service.findMany(buildSafeUser({ role: 'USER' }))).rejects.toThrow(
-        ForbiddenException,
-      );
-      expect(usersRepo.findPage).not.toHaveBeenCalled();
-    });
   });
 
   describe('findByCode', () => {

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
 import type { SortOrder } from '@/common/enums/pagination.enum';
+import { ADMIN_ACTIONS } from '@/audit-log/constants/audit-log.constants';
 import { PrismaService } from '@/prisma/prisma.service';
 import type { Db } from '@/prisma/prisma.types';
 import { PUBLIC_USER_SELECT } from '@/users/constants/users.constants';
@@ -58,9 +59,13 @@ export class AuditLogRepository {
     return db.auditLog.create({ data });
   }
 
-  /** Never reads the IP address or user agent, so they can't reach the people of a workspace. */
+  /**
+   * What the people of a workspace may see: never the IP address or user agent, nor what admins
+   * did, not even in the total or when the filters ask for it.
+   */
   async findHistoryPage(data: FindPageData): Promise<{ entries: HistoryEntry[]; total: number }> {
-    const { where, ...page } = this.toPageArgs(data);
+    const { where: filters, ...page } = this.toPageArgs(data);
+    const where = { AND: [filters, { action: { notIn: ADMIN_ACTIONS } }] };
 
     const [entries, total] = await this.prisma.$transaction([
       this.prisma.auditLog.findMany({ where, select: HISTORY_ENTRY_SELECT, ...page }),

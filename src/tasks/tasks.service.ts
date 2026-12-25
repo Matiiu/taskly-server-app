@@ -18,6 +18,7 @@ import { PaginationArgsInput } from '@/common/dto/pagination-args.input';
 import { TasksRepository, type TaskListRow, type TaskWithRelations } from './tasks.repository';
 import { TasksFiltersInput } from './dto/tasks-filters.input';
 import { TaskRelation } from '@/tasks/enums/task-relation.enums';
+import { toTaskCode } from '@/tasks/utils/task-code.util';
 import { PrismaService } from '@/prisma/prisma.service';
 import { WorkspaceService } from '@/workspace/workspace.service';
 
@@ -225,7 +226,7 @@ export class TasksService {
     return {
       id: task.id,
       title: task.title,
-      code: this.toTaskCode(task),
+      code: toTaskCode(task),
       description: task.description,
       dueDate: task.dueDate,
       createdAt: task.createdAt,
@@ -240,16 +241,12 @@ export class TasksService {
     return {
       id: task.id,
       title: task.title,
-      code: this.toTaskCode(task),
+      code: toTaskCode(task),
       dueDate: task.dueDate,
       status: task.status,
       category: task.category,
       relations: this.toRelations(task, currentUserId),
     };
-  }
-
-  private toTaskCode(task: Pick<TaskListRow, 'sequenceNumber' | 'workspace'>): string {
-    return `${task.workspace.taskPrefix}-${task.sequenceNumber}`;
   }
 
   /**

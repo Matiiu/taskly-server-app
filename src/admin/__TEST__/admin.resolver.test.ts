@@ -30,7 +30,7 @@ describe('AdminResolver', () => {
     adminService.findUsers.mockResolvedValue(expected);
 
     await expect(resolver.findUsers(actor, pagination)).resolves.toBe(expected);
-    expect(adminService.findUsers).toHaveBeenCalledWith(actor, pagination);
+    expect(adminService.findUsers).toHaveBeenCalledWith(actor, pagination, undefined);
   });
 
   it('findAuditLogs delegates to the service with the filters', async () => {
@@ -53,7 +53,11 @@ describe('AdminResolver', () => {
       Object.fromEntries(field.args.map((arg) => [arg.name, arg.type.toString()]));
 
     it.each([
-      ['users', 'PaginatedUsersType!', { pagination: 'PaginationArgsInput' }],
+      [
+        'users',
+        'PaginatedAdminUsersType!',
+        { pagination: 'PaginationArgsInput', filters: 'AdminUsersFiltersInput' },
+      ],
       [
         'auditLogs',
         'PaginatedAuditLogsType!',

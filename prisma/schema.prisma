@@ -55,6 +55,13 @@ enum AuditAction {
   CREATE_WORKSPACE_ROLE
   UPDATE_WORKSPACE_ROLE
   DELETE_WORKSPACE_ROLE
+  /// ADMIN_*: changes made by a platform admin. Users never see them in their histories
+  ADMIN_ACTIVATE_WORKSPACE
+  ADMIN_DEACTIVATE_WORKSPACE
+  ADMIN_ACTIVATE_TASK
+  ADMIN_DEACTIVATE_TASK
+  ADMIN_ACTIVATE_USER
+  ADMIN_DEACTIVATE_USER
 }
 
 enum AuditEntity {
@@ -136,29 +143,31 @@ model AuditLog {
 }
 
 model User {
-  id                String       @id @default(uuid())
-  name              String
-  firstSurname      String
-  secondSurname     String?
-  role              UserRole     @default(USER)
-  documentType      DocumentType
-  documentNumber    String
-  code              String       @unique
-  email             String
-  phoneNumber       String?
-  phoneCountryCode  String?
-  password          String
-  createdAt         DateTime     @default(now())
-  updatedAt         DateTime     @updatedAt
-  active            Boolean      @default(true)
+  id                 String       @id @default(uuid())
+  name               String
+  firstSurname       String
+  secondSurname      String?
+  role               UserRole     @default(USER)
+  documentType       DocumentType
+  documentNumber     String
+  code               String       @unique
+  email              String
+  phoneNumber        String?
+  phoneCountryCode   String?
+  password           String
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+  active             Boolean      @default(true)
+  /// Only an admin can activate the account again: the user can't recover it.
+  deactivatedByAdmin Boolean      @default(false)
   /// Tokens issued before this moment are rejected (ends every session at once).
-  sessionsRevokedAt DateTime?
+  sessionsRevokedAt  DateTime?
   /// Deadline to recover a deleted account. Null while the account is active.
-  recoveryDate      DateTime?
+  recoveryDate       DateTime?
   /// Set once the recovery deadline passed: frees the email and document for a new account.
-  releasedAt        DateTime?
-  source            AuthProvider
-  createdTasks      Task[]       @relation("TasksCreated")
+  releasedAt         DateTime?
+  source             AuthProvider
+  createdTasks       Task[]       @relation("TasksCreated")
 
   comments             Comment[]
   commentReplies       CommentReply[]

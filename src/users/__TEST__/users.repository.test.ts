@@ -25,31 +25,6 @@ describe('UsersRepository', () => {
     repository = module.get(UsersRepository);
   });
 
-  describe('findPage', () => {
-    it('queries active users with skip, take and ordering, and returns users and total', async () => {
-      const user = buildSafeUser();
-      prisma.user.findMany.mockResolvedValue([user]);
-      prisma.user.count.mockResolvedValue(25);
-
-      const result = await repository.findPage({
-        page: 3,
-        limit: 10,
-        sortOrder: 'asc',
-      });
-
-      expect(prisma.user.findMany).toHaveBeenCalledWith({
-        skip: 20,
-        take: 10,
-        where: { active: true },
-        orderBy: [{ name: 'asc' }, { firstSurname: 'asc' }, { secondSurname: 'asc' }],
-        omit: OMIT_PASSWORD,
-      });
-      expect(prisma.user.count).toHaveBeenCalledWith({ where: { active: true } });
-      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
-      expect(result).toEqual({ users: [user], total: 25 });
-    });
-  });
-
   describe('findById', () => {
     it('finds an active user by id without the password', async () => {
       const user = buildSafeUser();

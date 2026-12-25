@@ -1,12 +1,12 @@
 import { Field, ObjectType } from '@nestjs/graphql';
 
+import { AdminWorkspaceType } from '@/admin/entities/admin-workspace.type';
 import { PaginationMetaType } from '@/common/entities/pagination-meta.type';
-import { PublicUserType } from '@/users/entities/public-user.type';
 
 @ObjectType()
-export class PaginatedUsersType {
-  @Field(() => [PublicUserType])
-  users: PublicUserType[];
+export class PaginatedAdminWorkspacesType {
+  @Field(() => [AdminWorkspaceType])
+  workspaces: AdminWorkspaceType[];
 
   @Field(() => PaginationMetaType)
   meta: PaginationMetaType;

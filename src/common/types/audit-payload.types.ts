@@ -63,6 +63,8 @@ type CategorySnapshot = Pick<Category, 'name' | 'color'>;
 
 export type CommentSnapshot = Pick<Comment, 'content' | 'taskId'>;
 
+type ActiveSnapshot = { active: boolean };
+
 export type AuditChangeMap = {
   // Login actions — no field changes, so the description says it all
   LOGIN_USER: { before: null; after: null };
@@ -122,9 +124,17 @@ export type AuditChangeMap = {
   CREATE_TASK_ROLE: { before: null; after: TaskRoleSnapshot };
   UPDATE_TASK_ROLE: { before: TaskRoleSnapshot; after: TaskRoleSnapshot };
   DELETE_TASK_ROLE: { before: TaskRoleSnapshot; after: null };
+
+  // Admin actions — never shown in the histories of the users
+  ADMIN_ACTIVATE_WORKSPACE: { before: ActiveSnapshot; after: ActiveSnapshot };
+  ADMIN_DEACTIVATE_WORKSPACE: { before: ActiveSnapshot; after: ActiveSnapshot };
+  ADMIN_ACTIVATE_TASK: { before: ActiveSnapshot; after: ActiveSnapshot };
+  ADMIN_DEACTIVATE_TASK: { before: ActiveSnapshot; after: ActiveSnapshot };
+  ADMIN_ACTIVATE_USER: { before: ActiveSnapshot; after: ActiveSnapshot };
+  ADMIN_DEACTIVATE_USER: { before: ActiveSnapshot; after: ActiveSnapshot };
 };
 
-/** Actions on the user's own account: the only ones that don't belong to a workspace. */
+/** Actions on a user's account: the only ones that don't belong to a workspace. */
 type AccountAction =
   | 'LOGIN_USER'
   | 'LOGOUT_USER'
@@ -135,7 +145,9 @@ type AccountAction =
   | 'INACTIVATE_USER'
   | 'REACTIVATE_USER'
   | 'RELEASE_USER'
-  | 'UPDATE_USER';
+  | 'UPDATE_USER'
+  | 'ADMIN_ACTIVATE_USER'
+  | 'ADMIN_DEACTIVATE_USER';
 
 export type EmitAuditLogInput<A extends keyof AuditChangeMap> = {
   userId: AuditLog['userId'];

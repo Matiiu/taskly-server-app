@@ -22,6 +22,25 @@ const HISTORY_ENTRY_SELECT = {
   },
 };
 
+/** Written out too: users must never see what admins did. */
+const visibleToUsers = (filters: object) => ({
+  AND: [
+    filters,
+    {
+      action: {
+        notIn: [
+          'ADMIN_ACTIVATE_WORKSPACE',
+          'ADMIN_DEACTIVATE_WORKSPACE',
+          'ADMIN_ACTIVATE_TASK',
+          'ADMIN_DEACTIVATE_TASK',
+          'ADMIN_ACTIVATE_USER',
+          'ADMIN_DEACTIVATE_USER',
+        ],
+      },
+    },
+  ],
+});
+
 describe('AuditLogRepository', () => {
   const data: CreateAuditLogData = {
     userId: 'user-id-1',
@@ -64,7 +83,7 @@ describe('AuditLogRepository', () => {
       take: 5,
     };
 
-    it('findHistoryPage reads neither the IP address nor the user agent', async () => {
+    it('findHistoryPage reads no IP address, user agent or admin action', async () => {
       const entry = buildHistoryEntry();
       prisma.auditLog.findMany.mockResolvedValue([entry]);
       prisma.auditLog.count.mockResolvedValue(6);
@@ -75,9 +94,10 @@ describe('AuditLogRepository', () => {
       });
       expect(prisma.auditLog.findMany).toHaveBeenCalledWith({
         ...pageArgs,
+        where: visibleToUsers({}),
         select: HISTORY_ENTRY_SELECT,
       });
-      expect(prisma.auditLog.count).toHaveBeenCalledWith({ where: {} });
+      expect(prisma.auditLog.count).toHaveBeenCalledWith({ where: visibleToUsers({}) });
     });
 
     it('findPage also reads the workspace, the IP address and the user agent', async () => {
@@ -110,7 +130,9 @@ describe('AuditLogRepository', () => {
       ['from and to', { from, to }, { createdAt: { gte: from, lte: to } }],
       ['empty lists', { actions: [], entities: [] }, {}],
       ['nulls', { userId: null, actions: null, entityId: null, from: null, to: null }, {}],
-    ])('filters by %s', async (_name, filters, where) => {
+    ])('filters by %s', async (_name, filters, expected) => {
+      const where = visibleToUsers(expected);
+
       await repository.findHistoryPage({ ...page, filters });
 
       expect(prisma.auditLog.findMany).toHaveBeenCalledWith(expect.objectContaining({ where }));
