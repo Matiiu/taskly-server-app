@@ -49,6 +49,23 @@ describe('CommentsService', () => {
       expect(result.meta).toEqual(meta);
     });
 
+    it('only accepts an active task of an active workspace, created by or assigned to the user', async () => {
+      prisma.task.findFirst.mockResolvedValue(null);
+
+      await expect(service.findManyByTask('user-1', 'task-id-1')).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(prisma.task.findFirst).toHaveBeenCalledWith({
+        where: {
+          id: 'task-id-1',
+          active: true,
+          workspace: { active: true },
+          OR: [{ createdById: 'user-1' }, { assignees: { some: { userId: 'user-1' } } }],
+        },
+        select: { id: true },
+      });
+    });
+
     it('throws NotFoundException when the task is not found', async () => {
       prisma.task.findFirst.mockResolvedValue(null);
 

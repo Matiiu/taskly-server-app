@@ -208,6 +208,26 @@ describe('AuthorizationService', () => {
     );
   });
 
+  it.each([
+    ['workspace.update', ['WORKSPACE_UPDATE'], true, false],
+    ['workspace.remove', [], true, false],
+  ] as const)(
+    '%s checks permissions %j (owner: %s, any member: %s)',
+    async (action, permissions, allowWorkspaceOwner, allowAnyMember) => {
+      repository.hasWorkspacePermissions.mockResolvedValue(true);
+
+      await service.authorize(action, 'user-1', 'ws-1');
+
+      expect(repository.hasWorkspacePermissions).toHaveBeenCalledWith({
+        workspaceId: 'ws-1',
+        userId: 'user-1',
+        permissions,
+        allowWorkspaceOwner,
+        allowAnyMember,
+      });
+    },
+  );
+
   it('passes an empty permission list for a workspace policy without a permission', async () => {
     jest
       .spyOn(service, 'getPolicy')

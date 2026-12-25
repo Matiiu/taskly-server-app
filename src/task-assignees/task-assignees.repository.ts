@@ -57,7 +57,7 @@ export class TaskAssigneesRepository {
     db: Db = this.prisma,
   ): Promise<OwnedTask | null> {
     return db.task.findFirst({
-      where: { id: taskId, createdById: userId, active: true },
+      where: { id: taskId, createdById: userId, active: true, workspace: { active: true } },
       select: OWNED_TASK_SELECT,
     });
   }

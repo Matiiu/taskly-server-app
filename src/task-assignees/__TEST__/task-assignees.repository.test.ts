@@ -29,7 +29,7 @@ describe('TaskAssigneesRepository', () => {
     await repository.findOwnedTask(USER_ID, TASK_ID);
 
     expect(prisma.task.findFirst).toHaveBeenCalledWith({
-      where: { id: TASK_ID, createdById: USER_ID, active: true },
+      where: { id: TASK_ID, createdById: USER_ID, active: true, workspace: { active: true } },
       select: {
         id: true,
         title: true,

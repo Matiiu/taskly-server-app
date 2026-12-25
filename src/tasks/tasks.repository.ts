@@ -148,7 +148,7 @@ export class TasksRepository {
   }
 
   /**
-   * Active tasks only, in any of the selected relations to the user.
+   * Active tasks of active workspaces only, in any of the selected relations to the user.
    * Not `db`-aware: the batch `$transaction([...])` form is not available on a transaction client.
    */
   async findPage({
@@ -163,6 +163,7 @@ export class TasksRepository {
     // Relations and search each need their own OR, so they are combined with AND
     const where: Prisma.TaskWhereInput = {
       active: true,
+      workspace: { active: true },
       AND: [
         { OR: selectedRelations.map((relation) => RELATION_WHERE[relation](userId)) },
         ...(search?.trim() ? [searchWhere(search)] : []),

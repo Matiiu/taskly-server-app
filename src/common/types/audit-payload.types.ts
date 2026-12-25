@@ -100,6 +100,8 @@ export type AuditChangeMap = {
 
   // Workspace actions
   CREATE_WORKSPACE: { before: null; after: WorkspaceSnapshot };
+  UPDATE_WORKSPACE: { before: WorkspaceSnapshot; after: WorkspaceSnapshot };
+  INACTIVATE_WORKSPACE: { before: WorkspaceSnapshot; after: null };
 
   // Task role actions
   CREATE_TASK_ROLE: { before: null; after: TaskRoleSnapshot };

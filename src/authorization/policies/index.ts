@@ -3,6 +3,7 @@ import { TASK_POLICIES } from '@/authorization/policies/task.policies';
 import { STATUS_POLICIES } from '@/authorization/policies/status.policies';
 import { CATEGORY_POLICIES } from '@/authorization/policies/category.policies';
 import { TASK_ROLE_POLICIES } from '@/authorization/policies/task-role.policies';
+import { WORKSPACE_POLICIES } from '@/authorization/policies/workspace.policies';
 
 /** Every policy @Can() accepts. Add each feature's policy map here. */
 export const POLICIES = {
@@ -10,6 +11,7 @@ export const POLICIES = {
   ...STATUS_POLICIES,
   ...CATEGORY_POLICIES,
   ...TASK_ROLE_POLICIES,
+  ...WORKSPACE_POLICIES,
 } satisfies Record<string, Policy>;
 
 export type PolicyAction = keyof typeof POLICIES;

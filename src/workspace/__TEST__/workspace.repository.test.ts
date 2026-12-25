@@ -25,6 +25,62 @@ describe('WorkspaceRepository', () => {
     expect(prisma.workspace.create).toHaveBeenCalledWith({ data });
   });
 
+  it('findById only reads an active workspace', async () => {
+    await repository.findById('workspace-id-1');
+
+    expect(prisma.workspace.findUnique).toHaveBeenCalledWith({
+      where: { id: 'workspace-id-1', active: true },
+    });
+  });
+
+  it('findConflicting looks for the prefix, or the name of an unreleased workspace', async () => {
+    await repository.findConflicting({ ownerId: 'user-id-1', name: 'Home', taskPrefix: 'HOME' });
+
+    expect(prisma.workspace.findFirst).toHaveBeenCalledWith({
+      where: {
+        ownerId: 'user-id-1',
+        OR: [{ taskPrefix: 'HOME' }, { name: 'Home', releasedAt: null }],
+      },
+      select: { taskPrefix: true, active: true },
+    });
+  });
+
+  it('findConflicting skips the workspace being updated', async () => {
+    await repository.findConflicting({
+      ownerId: 'user-id-1',
+      name: 'Home',
+      taskPrefix: 'HOME',
+      excludeId: 'workspace-id-1',
+    });
+
+    expect(prisma.workspace.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ id: { not: 'workspace-id-1' } }) as unknown,
+      }),
+    );
+  });
+
+  it('update changes the given fields and reads the membership of the user', async () => {
+    await repository.update('workspace-id-1', 'user-id-2', { name: 'Casa', description: null });
+
+    expect(prisma.workspace.update).toHaveBeenCalledWith({
+      where: { id: 'workspace-id-1' },
+      data: { name: 'Casa', taskPrefix: undefined, description: null },
+      include: { members: { where: { userId: 'user-id-2' }, select: { userId: true } } },
+    });
+  });
+
+  it('deactivate hides the workspace until the recovery date', async () => {
+    const recoveryDate = new Date('2026-02-01');
+
+    await repository.deactivate('workspace-id-1', recoveryDate);
+
+    expect(prisma.workspace.update).toHaveBeenCalledWith({
+      where: { id: 'workspace-id-1' },
+      data: { active: false, recoveryDate },
+    });
+  });
+
   it('findManyByUser reads active workspaces owned by or shared with the user', async () => {
     prisma.workspace.findMany.mockResolvedValue([]);
 

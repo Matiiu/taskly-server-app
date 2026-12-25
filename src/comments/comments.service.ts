@@ -411,6 +411,7 @@ export class CommentsService {
   private taskAccessWhere(userId: User['id']): Prisma.TaskWhereInput {
     return {
       active: true,
+      workspace: { active: true },
       OR: [{ createdById: userId }, { assignees: { some: { userId } } }],
     };
   }
