@@ -50,6 +50,9 @@ enum AuditAction {
   CREATE_TASK_ROLE
   UPDATE_TASK_ROLE
   DELETE_TASK_ROLE
+  CREATE_WORKSPACE_ROLE
+  UPDATE_WORKSPACE_ROLE
+  DELETE_WORKSPACE_ROLE
 }
 
 enum AuditEntity {
@@ -62,6 +65,7 @@ enum AuditEntity {
   Workspace
   WorkspaceMember
   TaskRole
+  WorkspaceRole
 }
 
 enum AuthProvider {

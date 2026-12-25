@@ -6,6 +6,7 @@ import {
   AuthProvider,
   UserRole,
   TaskPermission,
+  WorkspacePermission,
 } from 'generated/prisma/enums';
 import { SortOrder } from '@/common/enums/pagination.enum';
 import { TaskRelation } from '@/tasks/enums/task-relation.enums';
@@ -19,4 +20,5 @@ registerEnumType(AuthProvider, { name: 'AuthProvider' });
 registerEnumType(SortOrder, { name: 'SortOrder' });
 registerEnumType(TaskRelation, { name: 'TaskRelation' });
 registerEnumType(TaskPermission, { name: 'TaskPermission' });
+registerEnumType(WorkspacePermission, { name: 'WorkspacePermission' });
 registerEnumType(WorkspaceRelation, { name: 'WorkspaceRelation' });

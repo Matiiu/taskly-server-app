@@ -8,6 +8,7 @@ import type {
   Comment,
   TaskRole,
   Workspace,
+  WorkspaceRole,
 } from 'generated/prisma/client';
 
 // Reusable snapshots
@@ -52,6 +53,11 @@ export type WorkspaceSnapshot = Pick<
 
 export type TaskRoleSnapshot = Pick<TaskRole, 'id' | 'name' | 'description' | 'permissions'>;
 type TaskRoleMinimalSnapshot = Pick<TaskRole, 'id' | 'name'>;
+
+export type WorkspaceRoleSnapshot = Pick<
+  WorkspaceRole,
+  'id' | 'name' | 'description' | 'permissions'
+>;
 
 type StatusSnapshot = Pick<Status, 'id' | 'name' | 'color'>;
 
@@ -102,6 +108,11 @@ export type AuditChangeMap = {
   CREATE_WORKSPACE: { before: null; after: WorkspaceSnapshot };
   UPDATE_WORKSPACE: { before: WorkspaceSnapshot; after: WorkspaceSnapshot };
   INACTIVATE_WORKSPACE: { before: WorkspaceSnapshot; after: null };
+
+  // Workspace role actions
+  CREATE_WORKSPACE_ROLE: { before: null; after: WorkspaceRoleSnapshot };
+  UPDATE_WORKSPACE_ROLE: { before: WorkspaceRoleSnapshot; after: WorkspaceRoleSnapshot };
+  DELETE_WORKSPACE_ROLE: { before: WorkspaceRoleSnapshot; after: null };
 
   // Task role actions
   CREATE_TASK_ROLE: { before: null; after: TaskRoleSnapshot };

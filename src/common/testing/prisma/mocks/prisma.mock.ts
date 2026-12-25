@@ -71,8 +71,16 @@ export const createPrismaMock = () => ({
     delete: jest.fn(),
   },
   workspaceRole: {
+    findMany: jest.fn(),
+    count: jest.fn(),
     findFirst: jest.fn(),
     createMany: jest.fn(),
+    create: jest.fn(),
+    update: jest.fn(),
+    delete: jest.fn(),
+  },
+  workspaceMember: {
+    count: jest.fn(),
   },
   comment: {
     findFirst: jest.fn(),

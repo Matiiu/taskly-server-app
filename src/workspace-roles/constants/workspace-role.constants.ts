@@ -1,5 +1,8 @@
 import type { WorkspaceRole } from 'generated/prisma/client';
 
+export const WORKSPACE_ROLE_NAME_MAX_LENGTH = 50;
+export const WORKSPACE_ROLE_DESCRIPTION_MAX_LENGTH = 255;
+
 /**
  * Seeded in every new workspace as system roles (they can't be edited or deleted).
  * Viewing needs no permission: any member can view through the `anyMember` policy rule.
