@@ -1,4 +1,4 @@
-import { Resolver, Mutation, Query, Args } from '@nestjs/graphql';
+import { Resolver, Mutation, Query, Args, ID } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
 
 import { JwtAuthGuard } from '@/login/guards/jwt-auth.guard';
@@ -52,5 +52,16 @@ export class TaskAssigneesResolver {
       message: TASK_ASSIGNEE_MESSAGES.REMOVED(assignee.code),
       assignee,
     };
+  }
+
+  // No policy: it only ever touches the caller's own assignment
+  @Mutation(() => TaskAssigneeActionType, { name: 'leaveTask' })
+  async leaveTask(
+    @CurrentUser('id') userId: User['id'],
+    @Args('taskId', { type: () => ID }) taskId: Task['id'],
+  ): Promise<TaskAssigneeActionType> {
+    const assignee = await this.taskAssigneesService.leave(userId, taskId);
+
+    return { message: TASK_ASSIGNEE_MESSAGES.LEFT, assignee };
   }
 }

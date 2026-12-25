@@ -13,8 +13,10 @@ import {
   TaskAssigneesRepository,
   type OwnedTask,
 } from '@/task-assignees/task-assignees.repository';
+import { toPublicUserType } from '@/users/utils/public-user.util';
 import type { SafeUser } from '@/users/types/users.type';
-import type { Task, User } from 'generated/prisma/client';
+import type { Db } from '@/prisma/prisma.types';
+import type { Task, User, Workspace } from 'generated/prisma/client';
 
 @Injectable()
 export class TaskAssigneesService {
@@ -52,12 +54,13 @@ export class TaskAssigneesService {
     this.eventEmitter.emitAuditLog({
       userId,
       action: 'ASSIGN_TASK',
+      workspaceId: task.workspaceId,
       entityId: task.id,
       entity: 'TaskAssignee',
       description: `Assignee ${assignee.code} was added to task "${task.title}" as "${role.name}"`,
       after: {
-        task: this.toTaskSnapshot(task),
-        assignedUser: assignee,
+        task: { id: task.id, title: task.title },
+        assignee: toPublicUserType(assignee),
         role: { id: role.id, name: role.name },
       },
     });
@@ -93,28 +96,61 @@ export class TaskAssigneesService {
     assigneeId: User['id'],
   ): Promise<TaskAssigneeType> {
     const task = await this.findOwnedTaskOrThrow(userId, taskId);
-    const assignment = await this.taskAssigneesRepo.findByTaskAndUser(taskId, assigneeId);
+
+    return this.unassign(userId, task, assigneeId);
+  }
+
+  /** Any assignee can take themselves off a task: people are assigned without agreeing. */
+  async leave(userId: User['id'], taskId: Task['id']): Promise<TaskAssigneeType> {
+    const task = await this.taskAssigneesRepo.findAssignedTask(userId, taskId);
+    if (!task) throw new NotFoundException('Task not found');
+
+    return this.unassign(userId, task, userId);
+  }
+
+  /**
+   * For when a user stops being a member of the workspace. Returns the ids of the tasks.
+   * It logs nothing: the caller records them in its own audit log once the transaction commits.
+   */
+  removeAllInWorkspace(
+    workspaceId: Workspace['id'],
+    userId: User['id'],
+    db: Db,
+  ): Promise<Task['id'][]> {
+    return this.taskAssigneesRepo.deleteAllInWorkspace(workspaceId, userId, db);
+  }
+
+  private async unassign(
+    actorId: User['id'],
+    task: OwnedTask,
+    assigneeId: User['id'],
+  ): Promise<TaskAssigneeType> {
+    const assignment = await this.taskAssigneesRepo.findByTaskAndUser(task.id, assigneeId);
 
     if (!assignment) {
       throw new NotFoundException('Task assignee not found');
     }
 
     try {
-      await this.taskAssigneesRepo.delete(taskId, assigneeId);
+      await this.taskAssigneesRepo.delete(task.id, assigneeId);
     } catch (e) {
       this.logger.error('Error removing task assignee', e);
       throw new BadRequestException('Failed to remove task assignee');
     }
 
     this.eventEmitter.emitAuditLog({
-      userId,
+      userId: actorId,
       action: 'UNASSIGN_TASK',
-      entityId: taskId,
+      workspaceId: task.workspaceId,
+      entityId: task.id,
       entity: 'TaskAssignee',
-      description: `Assignee ${assignment.user.code} was removed from task "${task.title}"`,
+      description:
+        actorId === assigneeId
+          ? `Assignee ${assignment.user.code} left task "${task.title}"`
+          : `Assignee ${assignment.user.code} was removed from task "${task.title}"`,
       before: {
-        task: this.toTaskSnapshot(task),
-        unassignedUser: assignment.user,
+        task: { id: task.id, title: task.title },
+        assignee: toPublicUserType(assignment.user),
         role: assignment.role,
       },
     });
@@ -141,10 +177,5 @@ export class TaskAssigneesService {
     code,
   }: SafeUser): TaskAssigneeType {
     return { id, name, firstSurname, secondSurname, email, code };
-  }
-
-  /** The audit snapshot leaves out `workspaceId`, which is only needed for the role check. */
-  private toTaskSnapshot({ workspaceId: _workspaceId, ...snapshot }: OwnedTask) {
-    return snapshot;
   }
 }

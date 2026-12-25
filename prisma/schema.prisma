@@ -31,6 +31,8 @@ enum AuditAction {
   RELEASE_USER
   CREATE_TASK
   UPDATE_TASK
+  UPDATE_TASK_STATUS
+  UPDATE_TASK_CATEGORY
   INACTIVATE_TASK
   CREATE_COMMENT
   UPDATE_COMMENT
@@ -50,6 +52,16 @@ enum AuditAction {
   CREATE_TASK_ROLE
   UPDATE_TASK_ROLE
   DELETE_TASK_ROLE
+  CREATE_WORKSPACE_ROLE
+  UPDATE_WORKSPACE_ROLE
+  DELETE_WORKSPACE_ROLE
+  /// ADMIN_*: changes made by a platform admin. Users never see them in their histories
+  ADMIN_ACTIVATE_WORKSPACE
+  ADMIN_DEACTIVATE_WORKSPACE
+  ADMIN_ACTIVATE_TASK
+  ADMIN_DEACTIVATE_TASK
+  ADMIN_ACTIVATE_USER
+  ADMIN_DEACTIVATE_USER
 }
 
 enum AuditEntity {
@@ -62,6 +74,7 @@ enum AuditEntity {
   Workspace
   WorkspaceMember
   TaskRole
+  WorkspaceRole
 }
 
 enum AuthProvider {
@@ -89,6 +102,7 @@ enum WorkspacePermission {
   TASK_ASSIGN
   COMMENT_CREATE
   COMMENT_DELETE_ANY
+  VIEW_WORKSPACE_HISTORY
 }
 
 enum TaskPermission {
@@ -97,6 +111,7 @@ enum TaskPermission {
   TASK_ASSIGN
   COMMENT_CREATE
   COMMENT_DELETE_ANY
+  VIEW_TASK_HISTORY
 }
 
 // ----------------------------
@@ -108,9 +123,11 @@ model AuditLog {
   action      AuditAction
   entity      AuditEntity
   entityId    String // primary affected record id
-  before      Json? // snapshot before the change
-  after       Json? // snapshot after the change
-  description String?
+  // Empty for account actions. Not a foreign key, like entityId: the history outlives the workspace
+  workspaceId String?
+  before      Json? // old values: only the changed fields on updates
+  after       Json? // new values: only the changed fields on updates
+  description String // what happened, in words
   ipAddress   String?
   userAgent   String?
   createdAt   DateTime    @default(now())
@@ -120,34 +137,37 @@ model AuditLog {
 
   @@index([userId])
   @@index([createdAt])
+  @@index([workspaceId, createdAt]) // history of a workspace
   @@index([entity, entityId]) // query all logs for a specific record
   @@index([action]) // filter by action type
 }
 
 model User {
-  id                String       @id @default(uuid())
-  name              String
-  firstSurname      String
-  secondSurname     String?
-  role              UserRole     @default(USER)
-  documentType      DocumentType
-  documentNumber    String
-  code              String       @unique
-  email             String
-  phoneNumber       String?
-  phoneCountryCode  String?
-  password          String
-  createdAt         DateTime     @default(now())
-  updatedAt         DateTime     @updatedAt
-  active            Boolean      @default(true)
+  id                 String       @id @default(uuid())
+  name               String
+  firstSurname       String
+  secondSurname      String?
+  role               UserRole     @default(USER)
+  documentType       DocumentType
+  documentNumber     String
+  code               String       @unique
+  email              String
+  phoneNumber        String?
+  phoneCountryCode   String?
+  password           String
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+  active             Boolean      @default(true)
+  /// Only an admin can activate the account again: the user can't recover it.
+  deactivatedByAdmin Boolean      @default(false)
   /// Tokens issued before this moment are rejected (ends every session at once).
-  sessionsRevokedAt DateTime?
+  sessionsRevokedAt  DateTime?
   /// Deadline to recover a deleted account. Null while the account is active.
-  recoveryDate      DateTime?
+  recoveryDate       DateTime?
   /// Set once the recovery deadline passed: frees the email and document for a new account.
-  releasedAt        DateTime?
-  source            AuthProvider
-  createdTasks      Task[]       @relation("TasksCreated")
+  releasedAt         DateTime?
+  source             AuthProvider
+  createdTasks       Task[]       @relation("TasksCreated")
 
   comments             Comment[]
   commentReplies       CommentReply[]

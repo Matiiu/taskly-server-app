@@ -4,7 +4,7 @@ import { AuthorizationRepository } from '@/authorization/authorization.repositor
 import { POLICIES, type PolicyAction } from '@/authorization/policies';
 import type { OwnerRule, Policy } from '@/authorization/types/policy.type';
 import type { TaskWithRelations } from '@/tasks/tasks.repository';
-import type { User } from 'generated/prisma/client';
+import type { User, Workspace, WorkspacePermission } from 'generated/prisma/client';
 
 @Injectable()
 export class AuthorizationService {
@@ -52,6 +52,26 @@ export class AuthorizationService {
 
     if (!task) throw this.forbidden(action);
     return task;
+  }
+
+  /**
+   * Nobody but the owner can give out workspace permissions they don't have themselves.
+   * Otherwise inviting an Admin or editing a role would be a way to gain more access.
+   */
+  async assertCanGrant(
+    workspaceId: Workspace['id'],
+    userId: User['id'],
+    permissions: WorkspacePermission[],
+  ): Promise<void> {
+    const access = await this.authorizationRepo.findWorkspaceAccess(workspaceId, userId);
+    if (access?.isOwner) return;
+
+    const missing = permissions.filter((permission) => !access?.permissions.includes(permission));
+    if (missing.length > 0) {
+      throw new ForbiddenException(
+        `You cannot give permissions you do not have: ${missing.join(', ')}`,
+      );
+    }
   }
 
   private forbidden(action: PolicyAction): ForbiddenException {

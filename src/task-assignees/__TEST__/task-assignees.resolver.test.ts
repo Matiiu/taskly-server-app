@@ -83,6 +83,16 @@ describe('TaskAssigneesResolver', () => {
     expect(taskAssigneesServiceMock.remove).toHaveBeenCalledWith(USER_ID, TASK_ID, assignee.id);
   });
 
+  it('leaveTask unassigns the current user and returns them', async () => {
+    const assignee = buildAssigneeType({ id: USER_ID });
+    taskAssigneesServiceMock.leave.mockResolvedValue(assignee);
+
+    const result = await resolver.leaveTask(USER_ID, TASK_ID);
+
+    expect(result).toEqual({ message: TASK_ASSIGNEE_MESSAGES.LEFT, assignee });
+    expect(taskAssigneesServiceMock.leave).toHaveBeenCalledWith(USER_ID, TASK_ID);
+  });
+
   describe('schema', () => {
     let schema: GraphQLSchema;
 
@@ -108,6 +118,7 @@ describe('TaskAssigneesResolver', () => {
     it.each([
       ['addMyTaskAssignee', { input: 'AddTaskAssigneeInput!' }],
       ['removeMyTaskAssignee', { taskId: 'String!', assigneeId: 'String!' }],
+      ['leaveTask', { taskId: 'ID!' }],
     ])('exposes the %s mutation returning TaskAssigneeActionType', (name, args) => {
       const field = schema.getMutationType()?.getFields()[name];
 

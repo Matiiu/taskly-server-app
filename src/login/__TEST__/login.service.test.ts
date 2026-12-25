@@ -22,7 +22,6 @@ import { createTokenServiceMock } from '@/common/testing/login/mocks/token-servi
 import { createLoginRepositoryMock } from '@/common/testing/login/mocks/login-repository.mock';
 import { createAppEventEmitterMock } from '@/common/testing/common/mocks/app-event-emitter.mock';
 import { MOCK_TOKEN } from '@/common/testing/login/constants/login.constants';
-import { toUserMinimalSnapshot } from '@/users/utils/user-snapshot.util';
 import { USER_DEACTIVATED_MESSAGE } from '@/users/utils/user-status.util';
 
 describe('LoginService', () => {
@@ -81,9 +80,13 @@ describe('LoginService', () => {
         userId: user.id,
         userCode: user.code,
       });
-      expect(appEventEmitterMock.emitAuditLog).toHaveBeenCalledWith(
-        expect.objectContaining({ action: 'LOGIN_USER', userId: user.id }),
-      );
+      expect(appEventEmitterMock.emitAuditLog).toHaveBeenCalledWith({
+        userId: user.id,
+        action: 'LOGIN_USER',
+        entityId: user.id,
+        entity: 'User',
+        description: `${user.code} signed in`,
+      });
     });
 
     it('should propagate BadRequestException when the credentials are invalid', async () => {
@@ -122,9 +125,13 @@ describe('LoginService', () => {
         logoutInput.jti,
         logoutInput.userId,
       );
-      expect(appEventEmitterMock.emitAuditLog).toHaveBeenCalledWith(
-        expect.objectContaining({ action: 'LOGOUT_USER', userId: logoutInput.userId }),
-      );
+      expect(appEventEmitterMock.emitAuditLog).toHaveBeenCalledWith({
+        userId: logoutInput.userId,
+        action: 'LOGOUT_USER',
+        entityId: logoutInput.userId,
+        entity: 'User',
+        description: expect.stringContaining('signed out') as string,
+      });
     });
 
     it('should do nothing when user is not found', async () => {
@@ -217,14 +224,13 @@ describe('LoginService', () => {
           name: user.name,
           token: expect.stringMatching(/^[0-9a-f]{64}$/) as string,
         });
-        expect(appEventEmitterMock.emitAuditLog).toHaveBeenCalledWith(
-          expect.objectContaining({
-            action: 'REQUEST_PASSWORD_RESET',
-            userId: user.id,
-            entityId: user.id,
-            entity: 'User',
-          }),
-        );
+        expect(appEventEmitterMock.emitAuditLog).toHaveBeenCalledWith({
+          userId: user.id,
+          action: 'REQUEST_PASSWORD_RESET',
+          entityId: user.id,
+          entity: 'User',
+          description: `${user.code} requested a password reset link`,
+        });
       });
 
       it('should not emit anything when the transaction fails', async () => {
@@ -315,16 +321,13 @@ describe('LoginService', () => {
         userId: user.id,
         userCode: user.code,
       });
-      expect(appEventEmitterMock.emitAuditLog).toHaveBeenCalledWith(
-        expect.objectContaining({
-          action: 'RESET_PASSWORD',
-          userId: user.id,
-          entityId: user.id,
-          entity: 'User',
-          before: toUserMinimalSnapshot(user),
-          after: toUserMinimalSnapshot(updatedUser),
-        }),
-      );
+      expect(appEventEmitterMock.emitAuditLog).toHaveBeenCalledWith({
+        userId: user.id,
+        action: 'RESET_PASSWORD',
+        entityId: user.id,
+        entity: 'User',
+        description: `${user.code} set a new password from a reset link`,
+      });
     });
   });
 
@@ -354,14 +357,13 @@ describe('LoginService', () => {
       expect(tokenServiceMock.revokeAllSessions.mock.invocationCallOrder[0]).toBeLessThan(
         tokenServiceMock.sign.mock.invocationCallOrder[0],
       );
-      expect(appEventEmitterMock.emitAuditLog).toHaveBeenCalledWith(
-        expect.objectContaining({
-          action: 'CHANGE_PASSWORD',
-          userId: user.id,
-          entityId: user.id,
-          entity: 'User',
-        }),
-      );
+      expect(appEventEmitterMock.emitAuditLog).toHaveBeenCalledWith({
+        userId: user.id,
+        action: 'CHANGE_PASSWORD',
+        entityId: user.id,
+        entity: 'User',
+        description: `${user.code} changed their password`,
+      });
     });
 
     it('should propagate the error and change nothing when the current password is wrong', async () => {

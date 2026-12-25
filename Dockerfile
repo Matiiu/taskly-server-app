@@ -29,7 +29,8 @@ ARG PNPM_VERSION
 RUN corepack enable && corepack prepare pnpm@${PNPM_VERSION} --activate
 WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-RUN pnpm install --frozen-lockfile --prod
+# "prepare" runs husky, a dev dependency that a production install doesn't have
+RUN npm pkg delete scripts.prepare && pnpm install --frozen-lockfile --prod
 
 # ---- runner: minimal final image ----
 FROM node:${NODE_VERSION}-alpine AS runner

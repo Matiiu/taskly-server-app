@@ -7,6 +7,7 @@ import {
 
 import { AppEventEmitterService } from '@/common/event-emitter.service';
 import { PAGE_DEFAULT, LIMIT_DEFAULT } from '@/common/constants/pagination.constants';
+import { changedFields } from '@/common/utils/changes.util';
 import { paginationMeta } from '@/common/utils/pagination.util';
 import { PaginationArgsInput } from '@/common/dto/pagination-args.input';
 import type { TaskRoleSnapshot } from '@/common/types/audit-payload.types';
@@ -78,6 +79,7 @@ export class TaskRolesService {
     this.eventEmitter.emitAuditLog({
       userId,
       action: 'CREATE_TASK_ROLE',
+      workspaceId,
       entityId: taskRole.id,
       entity: 'TaskRole',
       description: `Task role "${taskRole.name}" was created`,
@@ -99,14 +101,17 @@ export class TaskRolesService {
       this.taskRolesRepo.update(id, input),
     );
 
+    const before = this.toSnapshot(existingTaskRole);
+    const after = this.toSnapshot(updatedTaskRole);
     this.eventEmitter.emitAuditLog({
       userId,
       action: 'UPDATE_TASK_ROLE',
+      workspaceId,
       entityId: updatedTaskRole.id,
       entity: 'TaskRole',
-      description: `Task role "${updatedTaskRole.name}" was updated`,
-      before: this.toSnapshot(existingTaskRole),
-      after: this.toSnapshot(updatedTaskRole),
+      description: `Task role "${existingTaskRole.name}" was updated: ${changedFields(before, after).join(', ')}`,
+      before,
+      after,
     });
 
     return this.toTaskRoleType(updatedTaskRole);
@@ -128,6 +133,7 @@ export class TaskRolesService {
     this.eventEmitter.emitAuditLog({
       userId,
       action: 'DELETE_TASK_ROLE',
+      workspaceId,
       entityId: removedTaskRole.id,
       entity: 'TaskRole',
       description: `Task role "${removedTaskRole.name}" was deleted`,
@@ -190,7 +196,7 @@ export class TaskRolesService {
     }
   }
 
-  private toSnapshot({ id, name, description, permissions }: TaskRole): TaskRoleSnapshot {
-    return { id, name, description, permissions };
+  private toSnapshot({ name, description, permissions }: TaskRole): TaskRoleSnapshot {
+    return { name, description, permissions };
   }
 }

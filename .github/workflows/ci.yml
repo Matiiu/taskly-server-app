@@ -120,3 +120,11 @@ jobs:
             # Unit tests; also fails if coverage drops under the jest.config.ts thresholds.
             - name: Unit tests with coverage
               run: pnpm test:cov
+
+    # ---------- Job 3: the production image still builds ----------
+    docker:
+        name: Docker image
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v6
+            - run: docker build .

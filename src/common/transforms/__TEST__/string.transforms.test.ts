@@ -6,6 +6,7 @@ import {
   Trim,
   TrimLowerCase,
   TrimToNull,
+  TrimUpperCase,
 } from '@/common/transforms/string.transforms';
 
 class NameDto {
@@ -25,6 +26,11 @@ class TrimToNullDto {
 
 class TrimLowerCaseDto {
   @TrimLowerCase()
+  value?: unknown;
+}
+
+class TrimUpperCaseDto {
+  @TrimUpperCase()
   value?: unknown;
 }
 
@@ -91,6 +97,16 @@ describe('TrimLowerCase', () => {
 
   it('returns non-string values unchanged', () => {
     expect(plainToInstance(TrimLowerCaseDto, { value: 5 }).value).toBe(5);
+  });
+});
+
+describe('TrimUpperCase', () => {
+  it('trims and uppercases strings', () => {
+    expect(plainToInstance(TrimUpperCaseDto, { value: ' home ' }).value).toBe('HOME');
+  });
+
+  it('returns non-string values unchanged', () => {
+    expect(plainToInstance(TrimUpperCaseDto, { value: 5 }).value).toBe(5);
   });
 });
 

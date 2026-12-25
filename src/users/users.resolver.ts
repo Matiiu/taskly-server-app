@@ -6,9 +6,8 @@ import { JwtAuthGuard } from '@/login/guards/jwt-auth.guard';
 import { CurrentUser } from '@/login/decorators/current-user.decorator';
 import { UsersService } from '@/users/users.service';
 import { UserType } from '@/users/entities/user.type';
-import { PaginatedUsersType } from '@/users/entities/paginated-users.type';
+import { PublicUserType } from '@/users/entities/public-user.type';
 import { UpdateUserInput } from '@/users/dto/update-user.type';
-import { PaginationArgsInput } from '@/common/dto/pagination-args.input';
 import { MutationPayload } from '@/common/entities/mutation-payload.factory';
 import { TargetUserGuard } from '@/users/guards/target-user.guard';
 import { TargetUser } from '@/users/decorators/target-user.decorator';
@@ -21,16 +20,13 @@ const UpdateUserPayload = MutationPayload('UpdateUserPayload', { user: UserType 
 export class UsersResolver {
   constructor(private readonly usersService: UsersService) {}
 
-  @Query(() => PaginatedUsersType, { name: 'users' })
-  findMany(
-    @Args('pagination', { type: () => PaginationArgsInput, nullable: true })
-    pagination?: PaginationArgsInput,
-  ): Promise<PaginatedUsersType> {
-    return this.usersService.findMany(pagination);
+  @Query(() => [PublicUserType], { name: 'searchUsers' })
+  search(@Args('search') search: string): Promise<PublicUserType[]> {
+    return this.usersService.search(search);
   }
 
-  @Query(() => UserType, { name: 'userByCode' })
-  findByCode(@Args('code') code: string): Promise<UserType> {
+  @Query(() => PublicUserType, { name: 'userByCode' })
+  findByCode(@Args('code') code: string): Promise<PublicUserType> {
     return this.usersService.findByCode(code);
   }
 

@@ -1,18 +1,23 @@
 import { Injectable, BadRequestException, ConflictException, Logger } from '@nestjs/common';
 
 import { UserType } from '@/users/entities/user.type';
-import { PaginatedUsersType } from '@/users/entities/paginated-users.type';
-import { paginationMeta } from '@/common/utils/pagination.util';
-import { PAGE_DEFAULT, LIMIT_DEFAULT } from '@/common/constants/pagination.constants';
+import { PublicUserType } from '@/users/entities/public-user.type';
 import { UpdateUserInput } from '@/users/dto/update-user.type';
 import { AppEventEmitterService } from '@/common/event-emitter.service';
-import { PaginationArgsInput } from '@/common/dto/pagination-args.input';
 import { UsersRepository, type CreateUserData } from '@/users/users.repository';
 import type { Db } from '@/prisma/prisma.types';
 import type { User } from 'generated/prisma/client';
 import type { SafeUser } from '@/users/types/users.type';
+import { toPublicUserType } from '@/users/utils/public-user.util';
 import { toUserSnapshot } from '@/users/utils/user-snapshot.util';
+import {
+  USER_SEARCH_LENGTH_MESSAGE,
+  USER_SEARCH_MAX_LENGTH,
+  USER_SEARCH_MAX_RESULTS,
+  USER_SEARCH_MIN_LENGTH,
+} from '@/users/constants/users.constants';
 import { assertCanActOnUser } from '@/users/utils/user-access.util';
+import { changedFields } from '@/common/utils/changes.util';
 import { isUniqueViolation } from '@/prisma/prisma.errors';
 import { UserNotFoundException } from '@/common/exceptions/user-not-found.exception';
 
@@ -25,24 +30,25 @@ export class UsersService {
     private readonly eventEmitter: AppEventEmitterService,
   ) {}
 
-  async findMany(pagination: PaginationArgsInput = {}): Promise<PaginatedUsersType> {
-    const { limit = LIMIT_DEFAULT, page = PAGE_DEFAULT, sortOrder = 'desc' } = pagination;
-    const { users, total } = await this.usersRepo.findPage({ page, limit, sortOrder });
+  /** Lets any user find people by name, surnames or code. Only the first matches, without a total. */
+  async search(search: string): Promise<PublicUserType[]> {
+    const term = search.trim();
 
-    return {
-      users: users.map((user) => this.toUserType(user)),
-      meta: paginationMeta(total, page, limit),
-    };
+    if (term.length < USER_SEARCH_MIN_LENGTH || term.length > USER_SEARCH_MAX_LENGTH) {
+      throw new BadRequestException(USER_SEARCH_LENGTH_MESSAGE);
+    }
+
+    return this.usersRepo.search(term, USER_SEARCH_MAX_RESULTS);
   }
 
-  async findByCode(code: string): Promise<UserType> {
+  async findByCode(code: string): Promise<PublicUserType> {
     const user = await this.usersRepo.findByCode(code);
 
     if (!user) {
       throw new UserNotFoundException({ code });
     }
 
-    return this.toUserType(user);
+    return toPublicUserType(user);
   }
 
   /** Active user by id, or null (for callers where a missing user is not an error). */
@@ -153,13 +159,16 @@ export class UsersService {
         phoneCountryCode: input.phoneCountryCode,
       });
 
+      const before = toUserSnapshot(target);
+      const after = toUserSnapshot(updatedUser);
       this.eventEmitter.emitAuditLog({
         userId: actor.id,
         action: 'UPDATE_USER',
         entityId: target.id,
         entity: 'User',
-        before: toUserSnapshot(target),
-        after: toUserSnapshot(updatedUser),
+        description: `Profile of ${target.code} was updated: ${changedFields(before, after).join(', ')}`,
+        before,
+        after,
       });
 
       return this.toUserType(updatedUser);

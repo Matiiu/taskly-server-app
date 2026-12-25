@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import { Prisma } from 'generated/prisma/client';
 
 import { UserNotFoundException } from '@/common/exceptions/user-not-found.exception';
@@ -10,7 +10,6 @@ import { AppEventEmitterService } from '@/common/event-emitter.service';
 import { createAppEventEmitterMock } from '@/common/testing/common/mocks/app-event-emitter.mock';
 import { buildSafeUser, buildUserType } from '@/common/testing/users/factories/users.factory';
 import { toUserSnapshot } from '@/users/utils/user-snapshot.util';
-import { LIMIT_DEFAULT, PAGE_DEFAULT } from '@/common/constants/pagination.constants';
 
 const USER_ID = 'user-id-1';
 const USER_CODE = '@johndoe';
@@ -18,7 +17,6 @@ const NEW_CODE = '@newcode';
 const TX = { tx: true } as unknown as Db;
 
 const createUsersRepositoryMock = () => ({
-  findPage: jest.fn(),
   findById: jest.fn(),
   findByCode: jest.fn(),
   isExistingDocument: jest.fn(),
@@ -51,50 +49,6 @@ describe('UsersService', () => {
     service = module.get(UsersService);
   });
 
-  describe('findMany', () => {
-    it('uses default pagination and sort order when none is given', async () => {
-      const user = buildSafeUser();
-      usersRepo.findPage.mockResolvedValue({ users: [user], total: 1 });
-
-      const result = await service.findMany();
-
-      expect(usersRepo.findPage).toHaveBeenCalledWith({
-        page: PAGE_DEFAULT,
-        limit: LIMIT_DEFAULT,
-        sortOrder: 'desc',
-      });
-      expect(result.users).toEqual([buildUserType(user)]);
-      expect(result.meta).toMatchObject({ total: 1, page: PAGE_DEFAULT, limit: LIMIT_DEFAULT });
-    });
-
-    it('passes explicit pagination to the repository and builds the meta', async () => {
-      usersRepo.findPage.mockResolvedValue({ users: [], total: 25 });
-
-      const result = await service.findMany({ page: 2, limit: 5, sortOrder: 'asc' });
-
-      expect(usersRepo.findPage).toHaveBeenCalledWith({ page: 2, limit: 5, sortOrder: 'asc' });
-      expect(result.meta).toMatchObject({
-        total: 25,
-        page: 2,
-        limit: 5,
-        totalPages: 5,
-        hasNextPage: true,
-        hasPreviousPage: true,
-      });
-    });
-
-    it('does not expose the password in the mapped users', async () => {
-      usersRepo.findPage.mockResolvedValue({
-        users: [{ ...buildSafeUser(), password: 'secret' }],
-        total: 1,
-      });
-
-      const result = await service.findMany();
-
-      expect(result.users[0]).not.toHaveProperty('password');
-    });
-  });
-
   describe('findByCode', () => {
     it('returns the mapped user when found', async () => {
       const user = buildSafeUser();
@@ -103,7 +57,13 @@ describe('UsersService', () => {
       const result = await service.findByCode(USER_CODE);
 
       expect(usersRepo.findByCode).toHaveBeenCalledWith(USER_CODE);
-      expect(result).toEqual(buildUserType(user));
+      expect(result).toEqual({
+        id: user.id,
+        code: user.code,
+        name: user.name,
+        firstSurname: user.firstSurname,
+        secondSurname: user.secondSurname,
+      });
     });
 
     it('throws UserNotFoundException when the user does not exist', async () => {
@@ -304,6 +264,77 @@ describe('UsersService', () => {
       usersRepo.updateCode.mockRejectedValue(error);
 
       await expect(service.changeCode(user, NEW_CODE)).rejects.toBe(error);
+      expect(eventEmitter.emitAuditLog).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('update', () => {
+    const user = buildSafeUser({ id: USER_ID });
+    const input = { name: 'Jane', email: 'jane@example.com' };
+    const updatedUser = buildSafeUser({ id: USER_ID, ...input });
+
+    beforeEach(() => usersRepo.isExistingDocument.mockResolvedValue(false));
+
+    it('updates the profile, logs the names of the changed fields and returns the user', async () => {
+      usersRepo.update.mockResolvedValue(updatedUser);
+
+      const result = await service.update(user, input);
+
+      expect(result).toEqual(buildUserType(updatedUser));
+      expect(eventEmitter.emitAuditLog).toHaveBeenCalledWith({
+        userId: USER_ID,
+        action: 'UPDATE_USER',
+        entityId: USER_ID,
+        entity: 'User',
+        // Only field names: the description must not have the email itself
+        description: `Profile of ${USER_CODE} was updated: name, email`,
+        before: toUserSnapshot(user),
+        after: toUserSnapshot(updatedUser),
+      });
+    });
+
+    it('logs the admin as the author when editing another user', async () => {
+      const admin = buildSafeUser({ id: 'admin-id', role: 'ADMIN' });
+      usersRepo.update.mockResolvedValue(updatedUser);
+
+      await service.update(user, input, admin);
+
+      expect(eventEmitter.emitAuditLog).toHaveBeenCalledWith(
+        expect.objectContaining({ userId: admin.id, entityId: USER_ID }),
+      );
+    });
+
+    it('does not let a user edit someone else', async () => {
+      const other = buildSafeUser({ id: 'other-id' });
+
+      await expect(service.update(user, input, other)).rejects.toThrow(ForbiddenException);
+      expect(usersRepo.update).not.toHaveBeenCalled();
+    });
+
+    it('throws ConflictException when the document belongs to another user', async () => {
+      usersRepo.isExistingDocument.mockResolvedValue(true);
+
+      await expect(service.update(user, input)).rejects.toThrow(ConflictException);
+      expect(usersRepo.update).not.toHaveBeenCalled();
+    });
+
+    it('throws ConflictException when the database rejects a repeated email', async () => {
+      usersRepo.update.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+          code: 'P2002',
+          clientVersion: 'test',
+        }),
+      );
+
+      await expect(service.update(user, input)).rejects.toThrow(ConflictException);
+      expect(eventEmitter.emitAuditLog).not.toHaveBeenCalled();
+    });
+
+    it('throws BadRequestException when the update fails', async () => {
+      jest.spyOn(service['logger'], 'error').mockImplementation(() => undefined);
+      usersRepo.update.mockRejectedValue(new Error('db down'));
+
+      await expect(service.update(user, input)).rejects.toThrow(BadRequestException);
       expect(eventEmitter.emitAuditLog).not.toHaveBeenCalled();
     });
   });

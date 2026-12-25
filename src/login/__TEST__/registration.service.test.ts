@@ -104,7 +104,12 @@ describe('RegistrationService', () => {
       expect(workspaceServiceMock.notifyCreated).toHaveBeenCalledWith(workspace, user.id);
       expect(usersServiceMock.toUserType).toHaveBeenCalledWith(user);
       expect(appEventEmitterMock.emitAuditLog).toHaveBeenCalledWith(
-        expect.objectContaining({ action: 'REGISTER_USER', userId: user.id, entity: 'User' }),
+        expect.objectContaining({
+          action: 'REGISTER_USER',
+          userId: user.id,
+          entity: 'User',
+          description: `${user.code} created an account`,
+        }),
       );
     });
 

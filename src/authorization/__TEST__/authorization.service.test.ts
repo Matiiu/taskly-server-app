@@ -8,12 +8,17 @@ import type { Policy } from '@/authorization/types/policy.type';
 
 describe('AuthorizationService', () => {
   let service: AuthorizationService;
-  let repository: { hasWorkspacePermissions: jest.Mock; findAuthorizedTask: jest.Mock };
+  let repository: {
+    hasWorkspacePermissions: jest.Mock;
+    findAuthorizedTask: jest.Mock;
+    findWorkspaceAccess: jest.Mock;
+  };
 
   beforeEach(async () => {
     repository = {
       hasWorkspacePermissions: jest.fn(),
       findAuthorizedTask: jest.fn(),
+      findWorkspaceAccess: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -146,6 +151,34 @@ describe('AuthorizationService', () => {
     });
   });
 
+  it('task.viewHistory needs a history permission: being assigned is not enough', async () => {
+    repository.findAuthorizedTask.mockResolvedValue({ id: 'task-1' });
+
+    await service.authorize('task.viewHistory', 'user-1', 'task-1');
+    expect(repository.findAuthorizedTask).toHaveBeenCalledWith({
+      taskId: 'task-1',
+      userId: 'user-1',
+      taskPermissions: ['VIEW_TASK_HISTORY'],
+      workspacePermissions: ['VIEW_WORKSPACE_HISTORY'],
+      allowTaskCreator: true,
+      allowWorkspaceOwner: true,
+      allowAnyAssignee: false,
+    });
+  });
+
+  it('workspace.viewHistory allows the owner and VIEW_WORKSPACE_HISTORY, not any member', async () => {
+    repository.hasWorkspacePermissions.mockResolvedValue(true);
+
+    await service.authorize('workspace.viewHistory', 'user-1', 'ws-1');
+    expect(repository.hasWorkspacePermissions).toHaveBeenCalledWith({
+      workspaceId: 'ws-1',
+      userId: 'user-1',
+      permissions: ['VIEW_WORKSPACE_HISTORY'],
+      allowWorkspaceOwner: true,
+      allowAnyMember: false,
+    });
+  });
+
   it('task.update only accepts TASK_UPDATE', async () => {
     repository.findAuthorizedTask.mockResolvedValue({ id: 'task-1' });
 
@@ -206,6 +239,81 @@ describe('AuthorizationService', () => {
         allowAnyMember: false,
       }),
     );
+  });
+
+  it.each([
+    ['workspace.update', ['WORKSPACE_UPDATE'], true, false],
+    ['workspace.remove', [], true, false],
+    ['workspaceRole.view', [], true, true],
+    ['workspaceRole.manage', ['ROLE_MANAGE'], true, false],
+    ['workspaceMember.view', [], true, true],
+    ['workspaceMember.add', ['MEMBER_INVITE'], true, false],
+    ['workspaceMember.remove', ['MEMBER_REMOVE'], true, false],
+    // The owner is not a member, so there is nothing for them to leave
+    ['workspaceMember.leave', [], false, true],
+  ] as const)(
+    '%s checks permissions %j (owner: %s, any member: %s)',
+    async (action, permissions, allowWorkspaceOwner, allowAnyMember) => {
+      repository.hasWorkspacePermissions.mockResolvedValue(true);
+
+      await service.authorize(action, 'user-1', 'ws-1');
+
+      expect(repository.hasWorkspacePermissions).toHaveBeenCalledWith({
+        workspaceId: 'ws-1',
+        userId: 'user-1',
+        permissions,
+        allowWorkspaceOwner,
+        allowAnyMember,
+      });
+    },
+  );
+
+  describe('assertCanGrant', () => {
+    it('lets the owner give any permission', async () => {
+      repository.findWorkspaceAccess.mockResolvedValue({ isOwner: true, permissions: [] });
+
+      await expect(
+        service.assertCanGrant('ws-1', 'user-1', ['TASK_DELETE']),
+      ).resolves.toBeUndefined();
+      expect(repository.findWorkspaceAccess).toHaveBeenCalledWith('ws-1', 'user-1');
+    });
+
+    it.each([[['TASK_CREATE' as const]], [[]]])(
+      'lets a member give permissions they have (%j)',
+      async (permissions) => {
+        repository.findWorkspaceAccess.mockResolvedValue({
+          isOwner: false,
+          permissions: ['TASK_CREATE', 'MEMBER_INVITE'],
+        });
+
+        await expect(service.assertCanGrant('ws-1', 'user-1', permissions)).resolves.toBe(
+          undefined,
+        );
+      },
+    );
+
+    it('rejects permissions the member does not have and names only those', async () => {
+      repository.findWorkspaceAccess.mockResolvedValue({
+        isOwner: false,
+        permissions: ['TASK_CREATE'],
+      });
+
+      await expect(
+        service.assertCanGrant('ws-1', 'user-1', ['TASK_CREATE', 'TASK_DELETE', 'ROLE_MANAGE']),
+      ).rejects.toThrow(
+        new ForbiddenException(
+          'You cannot give permissions you do not have: TASK_DELETE, ROLE_MANAGE',
+        ),
+      );
+    });
+
+    it('rejects when the workspace is not active', async () => {
+      repository.findWorkspaceAccess.mockResolvedValue(null);
+
+      await expect(service.assertCanGrant('ws-1', 'user-1', ['TASK_CREATE'])).rejects.toThrow(
+        ForbiddenException,
+      );
+    });
   });
 
   it('passes an empty permission list for a workspace policy without a permission', async () => {

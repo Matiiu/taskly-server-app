@@ -14,6 +14,15 @@ export const TASK_POLICIES = {
     anyAssignee: true,
     arg: 'id',
   },
+  // Creator and workspace owner always; members with VIEW_WORKSPACE_HISTORY; assignees with VIEW_TASK_HISTORY.
+  // Not for deleted tasks: their history is only in workspaceHistory
+  'task.viewHistory': {
+    scope: 'task',
+    workspace: ['VIEW_WORKSPACE_HISTORY'],
+    task: ['VIEW_TASK_HISTORY'],
+    owner: 'any',
+    arg: 'taskId',
+  },
   // Creator and workspace owner always; members with workspace TASK_UPDATE; assignees with task TASK_UPDATE
   'task.update': {
     scope: 'task',

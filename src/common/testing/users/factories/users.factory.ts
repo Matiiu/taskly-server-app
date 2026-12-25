@@ -16,6 +16,7 @@ export const buildUser = (overrides: Partial<User> = {}): User => ({
   phoneCountryCode: null,
   source: AuthProvider.LOCAL,
   active: true,
+  deactivatedByAdmin: false,
   sessionsRevokedAt: null,
   recoveryDate: null,
   releasedAt: null,

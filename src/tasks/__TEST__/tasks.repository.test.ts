@@ -49,6 +49,7 @@ describe('TasksRepository', () => {
 
       expect(lastWhere()).toEqual({
         active: true,
+        workspace: { active: true },
         AND: [{ OR: [CREATED_WHERE, ASSIGNED_WHERE] }],
       });
     });
@@ -58,6 +59,7 @@ describe('TasksRepository', () => {
 
       expect(lastWhere()).toEqual({
         active: true,
+        workspace: { active: true },
         AND: [{ OR: [CREATED_WHERE, ASSIGNED_WHERE] }],
       });
     });
@@ -65,7 +67,11 @@ describe('TasksRepository', () => {
     it('uses only the selected relations', async () => {
       await repository.findPage({ ...baseArgs, relations: [TaskRelation.ASSIGNED] });
 
-      expect(lastWhere()).toEqual({ active: true, AND: [{ OR: [ASSIGNED_WHERE] }] });
+      expect(lastWhere()).toEqual({
+        active: true,
+        workspace: { active: true },
+        AND: [{ OR: [ASSIGNED_WHERE] }],
+      });
     });
 
     it('does not add a search condition when the search is blank', async () => {
