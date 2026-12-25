@@ -218,6 +218,11 @@ describe('AuthorizationService', () => {
     ['workspace.remove', [], true, false],
     ['workspaceRole.view', [], true, true],
     ['workspaceRole.manage', ['ROLE_MANAGE'], true, false],
+    ['workspaceMember.view', [], true, true],
+    ['workspaceMember.add', ['MEMBER_INVITE'], true, false],
+    ['workspaceMember.remove', ['MEMBER_REMOVE'], true, false],
+    // The owner is not a member, so there is nothing for them to leave
+    ['workspaceMember.leave', [], false, true],
   ] as const)(
     '%s checks permissions %j (owner: %s, any member: %s)',
     async (action, permissions, allowWorkspaceOwner, allowAnyMember) => {

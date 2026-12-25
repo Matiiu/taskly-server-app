@@ -16,6 +16,7 @@ import { TaskRolesModule } from '@/task-roles/task-roles.module';
 import { CommentsModule } from '@/comments/comments.module';
 import { WorkspaceModule } from '@/workspace/workspace.module';
 import { WorkspaceRolesModule } from '@/workspace-roles/workspace-roles.module';
+import { WorkspaceMembersModule } from '@/workspace-members/workspace-members.module';
 import '@/common/enums/global.enum';
 
 @Module({
@@ -32,6 +33,7 @@ import '@/common/enums/global.enum';
     UsersModule,
     WorkspaceModule,
     WorkspaceRolesModule,
+    WorkspaceMembersModule,
     TasksModule,
     TaskRolesModule,
     TaskAssigneesModule,

@@ -12,6 +12,7 @@ import { UsersRepository, type CreateUserData } from '@/users/users.repository';
 import type { Db } from '@/prisma/prisma.types';
 import type { User } from 'generated/prisma/client';
 import type { SafeUser } from '@/users/types/users.type';
+import { toPublicUserType } from '@/users/utils/public-user.util';
 import { toUserSnapshot } from '@/users/utils/user-snapshot.util';
 import { assertCanActOnUser, assertIsAdmin } from '@/users/utils/user-access.util';
 import { isUniqueViolation } from '@/prisma/prisma.errors';
@@ -36,7 +37,7 @@ export class UsersService {
     const { users, total } = await this.usersRepo.findPage({ page, limit, sortOrder });
 
     return {
-      users: users.map((user) => this.toPublicUserType(user)),
+      users: users.map((user) => toPublicUserType(user)),
       meta: paginationMeta(total, page, limit),
     };
   }
@@ -48,7 +49,7 @@ export class UsersService {
       throw new UserNotFoundException({ code });
     }
 
-    return this.toPublicUserType(user);
+    return toPublicUserType(user);
   }
 
   /** Active user by id, or null (for callers where a missing user is not an error). */
@@ -178,16 +179,6 @@ export class UsersService {
       this.logger.error('Failed to update user', e instanceof Error ? e.stack : '');
       throw new BadRequestException('Failed to update user');
     }
-  }
-
-  private toPublicUserType(user: SafeUser): PublicUserType {
-    return {
-      id: user.id,
-      code: user.code,
-      name: user.name,
-      firstSurname: user.firstSurname,
-      secondSurname: user.secondSurname,
-    };
   }
 
   toUserType(user: SafeUser): UserType {

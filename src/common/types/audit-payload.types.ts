@@ -59,6 +59,16 @@ export type WorkspaceRoleSnapshot = Pick<
   'id' | 'name' | 'description' | 'permissions'
 >;
 
+type WorkspaceMemberSnapshot = {
+  workspace: Pick<Workspace, 'id' | 'name'>;
+  member: UserMinimalSnapshot;
+  role: Pick<WorkspaceRole, 'id' | 'name'>;
+};
+type WorkspaceMemberRemovedSnapshot = WorkspaceMemberSnapshot & {
+  /** Tasks of the workspace the member was unassigned from. */
+  unassignedTaskIds: Task['id'][];
+};
+
 type StatusSnapshot = Pick<Status, 'id' | 'name' | 'color'>;
 
 type CategorySnapshot = Pick<Category, 'id' | 'name' | 'color'>;
@@ -108,6 +118,10 @@ export type AuditChangeMap = {
   CREATE_WORKSPACE: { before: null; after: WorkspaceSnapshot };
   UPDATE_WORKSPACE: { before: WorkspaceSnapshot; after: WorkspaceSnapshot };
   INACTIVATE_WORKSPACE: { before: WorkspaceSnapshot; after: null };
+
+  // Workspace member actions
+  ADD_WORKSPACE_MEMBER: { before: null; after: WorkspaceMemberSnapshot };
+  REMOVE_WORKSPACE_MEMBER: { before: WorkspaceMemberRemovedSnapshot; after: null };
 
   // Workspace role actions
   CREATE_WORKSPACE_ROLE: { before: null; after: WorkspaceRoleSnapshot };

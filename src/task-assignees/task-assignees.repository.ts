@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 
 import { PrismaService } from '@/prisma/prisma.service';
 import type { Db } from '@/prisma/prisma.types';
-import type { Prisma, Task, TaskAssignee, User } from 'generated/prisma/client';
+import type { Prisma, Task, TaskAssignee, User, Workspace } from 'generated/prisma/client';
 import { SortOrder } from '@/common/enums/pagination.enum';
 
 const ASSIGNEE_USER_SELECT = {
@@ -58,6 +58,23 @@ export class TaskAssigneesRepository {
   ): Promise<OwnedTask | null> {
     return db.task.findFirst({
       where: { id: taskId, createdById: userId, active: true, workspace: { active: true } },
+      select: OWNED_TASK_SELECT,
+    });
+  }
+
+  /** Active task the user is assigned to. */
+  findAssignedTask(
+    userId: User['id'],
+    taskId: Task['id'],
+    db: Db = this.prisma,
+  ): Promise<OwnedTask | null> {
+    return db.task.findFirst({
+      where: {
+        id: taskId,
+        assignees: { some: { userId } },
+        active: true,
+        workspace: { active: true },
+      },
       select: OWNED_TASK_SELECT,
     });
   }
@@ -123,6 +140,20 @@ export class TaskAssigneesRepository {
 
   create(data: CreateTaskAssigneeData, db: Db = this.prisma): Promise<TaskAssignee> {
     return db.taskAssignee.create({ data });
+  }
+
+  /** Removes the user from every task of the workspace and returns the ids of those tasks. */
+  async deleteAllInWorkspace(
+    workspaceId: Workspace['id'],
+    userId: User['id'],
+    db: Db = this.prisma,
+  ): Promise<Task['id'][]> {
+    const where: Prisma.TaskAssigneeWhereInput = { userId, task: { workspaceId } };
+    const assignments = await db.taskAssignee.findMany({ where, select: { taskId: true } });
+
+    await db.taskAssignee.deleteMany({ where });
+
+    return assignments.map(({ taskId }) => taskId);
   }
 
   delete(taskId: Task['id'], userId: User['id'], db: Db = this.prisma): Promise<TaskAssignee> {

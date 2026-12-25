@@ -13,6 +13,7 @@ import { buildSafeUser } from '@/common/testing/users/factories/users.factory';
 import { createTaskRolesServiceMock } from '@/common/testing/task-roles/mocks/task-roles-service.mock';
 import { buildTaskRole } from '@/common/testing/task-roles/factories/task-roles.factory';
 import { buildAssigneeType } from '@/common/testing/task-assignees/factories/task-assignees.factory';
+import type { Db } from '@/prisma/prisma.types';
 
 const USER_ID = 'user-id-1';
 const ASSIGNEE_ID = 'user-id-2';
@@ -21,6 +22,8 @@ const WORKSPACE_ID = 'workspace-id-1';
 
 const createTaskAssigneesRepositoryMock = () => ({
   findOwnedTask: jest.fn(),
+  findAssignedTask: jest.fn(),
+  deleteAllInWorkspace: jest.fn(),
   findByTaskAndUser: jest.fn(),
   findPage: jest.fn(),
   create: jest.fn(),
@@ -237,5 +240,54 @@ describe('TaskAssigneesService', () => {
       );
       expect(appEventEmitter.emitAuditLog).not.toHaveBeenCalled();
     });
+  });
+
+  describe('leave', () => {
+    const assignment = {
+      user: buildAssigneeType({ id: ASSIGNEE_ID }),
+      role: { id: 'r', name: 'Editor' },
+    };
+
+    it('takes the user off a task they do not own and logs that they left', async () => {
+      taskAssigneesRepo.findAssignedTask.mockResolvedValue(buildOwnedTask());
+      taskAssigneesRepo.findByTaskAndUser.mockResolvedValue(assignment);
+
+      await expect(service.leave(ASSIGNEE_ID, TASK_ID)).resolves.toEqual(assignment.user);
+
+      expect(taskAssigneesRepo.findAssignedTask).toHaveBeenCalledWith(ASSIGNEE_ID, TASK_ID);
+      expect(taskAssigneesRepo.findOwnedTask).not.toHaveBeenCalled();
+      expect(taskAssigneesRepo.delete).toHaveBeenCalledWith(TASK_ID, ASSIGNEE_ID);
+      expect(appEventEmitter.emitAuditLog).toHaveBeenCalledWith(
+        expect.objectContaining({
+          userId: ASSIGNEE_ID,
+          action: 'UNASSIGN_TASK',
+          description: `Assignee ${assignment.user.code} left task "Write tests"`,
+        }),
+      );
+    });
+
+    it('throws NotFoundException when the user is not assigned to the task', async () => {
+      taskAssigneesRepo.findAssignedTask.mockResolvedValue(null);
+
+      await expect(service.leave(ASSIGNEE_ID, TASK_ID)).rejects.toThrow(
+        new NotFoundException('Task not found'),
+      );
+      expect(taskAssigneesRepo.delete).not.toHaveBeenCalled();
+    });
+  });
+
+  it('removeAllInWorkspace uses the given transaction and leaves the logging to the caller', async () => {
+    const tx = {} as Db;
+    taskAssigneesRepo.deleteAllInWorkspace.mockResolvedValue([TASK_ID]);
+
+    await expect(service.removeAllInWorkspace(WORKSPACE_ID, ASSIGNEE_ID, tx)).resolves.toEqual([
+      TASK_ID,
+    ]);
+    expect(taskAssigneesRepo.deleteAllInWorkspace).toHaveBeenCalledWith(
+      WORKSPACE_ID,
+      ASSIGNEE_ID,
+      tx,
+    );
+    expect(appEventEmitter.emitAuditLog).not.toHaveBeenCalled();
   });
 });
