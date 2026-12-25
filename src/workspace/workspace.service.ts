@@ -4,7 +4,12 @@ import { AppEventEmitterService } from '@/common/event-emitter.service';
 import { EVENTS } from '@/common/constants/events.constants';
 import type { WorkspaceCreatedEvent } from '@/common/types/events.types';
 import type { Db } from '@/prisma/prisma.types';
-import { WorkspaceRepository } from '@/workspace/workspace.repository';
+import {
+  WorkspaceRepository,
+  type WorkspaceWithMembership,
+} from '@/workspace/workspace.repository';
+import { WorkspaceRelation } from '@/workspace/enums/workspace-relation.enums';
+import { WorkspaceType } from '@/workspace/entities/workspace.type';
 import { generateWorkspaceCode } from '@/workspace/utils/workspace-code.util';
 import {
   DEFAULT_TASK_PREFIX,
@@ -37,6 +42,12 @@ export class WorkspaceService {
     );
   }
 
+  async findManyByUser(userId: User['id']): Promise<WorkspaceType[]> {
+    const workspaces = await this.workspaceRepo.findManyByUser(userId);
+
+    return workspaces.map((workspace) => this.toWorkspaceType(workspace, userId));
+  }
+
   /** Call after the workspace is committed: logs it and lets listeners seed its defaults. */
   notifyCreated(workspace: Workspace, userId: User['id']): void {
     const { id, name, code, taskPrefix, description, isDefault, ownerId } = workspace;
@@ -51,5 +62,24 @@ export class WorkspaceService {
     });
 
     this.eventEmitter.emit<WorkspaceCreatedEvent>(EVENTS.WORKSPACE_CREATED, { workspaceId: id });
+  }
+
+  private toWorkspaceType(
+    workspace: WorkspaceWithMembership,
+    currentUserId: User['id'],
+  ): WorkspaceType {
+    const relations: WorkspaceRelation[] = [];
+    if (workspace.ownerId === currentUserId) relations.push(WorkspaceRelation.CREATED);
+    if (workspace.members.length > 0) relations.push(WorkspaceRelation.ASSIGNED);
+
+    return {
+      id: workspace.id,
+      name: workspace.name,
+      code: workspace.code,
+      taskPrefix: workspace.taskPrefix,
+      description: workspace.description,
+      isDefault: workspace.isDefault,
+      relations,
+    };
   }
 }

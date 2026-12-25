@@ -18,7 +18,9 @@ export const createPrismaMock = () => ({
     updateMany: jest.fn(),
   },
   workspace: {
+    create: jest.fn(),
     findFirst: jest.fn(),
+    findMany: jest.fn(),
   },
   task: {
     create: jest.fn(),
