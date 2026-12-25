@@ -154,7 +154,7 @@ export class TasksService {
     userId: User['id'],
     input: UpdateTaskStatusInput,
   ): Promise<TaskDetailType> {
-    const status = await this.statusesService.create(userTask.workspaceId, input);
+    const status = await this.statusesService.findOrCreate(userTask.workspaceId, input);
 
     try {
       const updatedTask = await this.tasksRepo.update(userTask.id, { statusId: status.id });
@@ -199,7 +199,7 @@ export class TasksService {
     userId: User['id'],
     input: UpdateTaskCategoryInput,
   ): Promise<TaskDetailType> {
-    const category = await this.categoriesService.create(userTask.workspaceId, input);
+    const category = await this.categoriesService.findOrCreate(userTask.workspaceId, input);
 
     try {
       const updatedTask = await this.tasksRepo.update(userTask.id, { categoryId: category.id });

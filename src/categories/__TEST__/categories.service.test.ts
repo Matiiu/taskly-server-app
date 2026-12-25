@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Prisma } from 'generated/prisma/client';
 
 import { CategoriesService } from '@/categories/categories.service';
@@ -77,18 +77,51 @@ describe('CategoriesService', () => {
     });
   });
 
-  describe('create', () => {
-    it('creates the category with the default color when neither id nor name exist', async () => {
-      const created = buildCategory({ name: 'Personal' });
+  describe('findOrCreate', () => {
+    const uniqueViolation = new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+      code: 'P2002',
+      clientVersion: 'test',
+    });
+
+    it('returns the existing category with that id, ignoring the name', async () => {
+      const existing = buildCategory({ name: 'Work' });
+      categoriesRepo.findById.mockResolvedValue(existing);
+
+      expect(await service.findOrCreate(WORKSPACE_ID, { id: existing.id, name: 'Other' })).toBe(
+        existing,
+      );
+      expect(categoriesRepo.findById).toHaveBeenCalledWith(WORKSPACE_ID, existing.id);
+      expect(categoriesRepo.create).not.toHaveBeenCalled();
+    });
+
+    it('throws NotFoundException when the id is not in the workspace', async () => {
       categoriesRepo.findById.mockResolvedValue(null);
+
+      await expect(
+        service.findOrCreate(WORKSPACE_ID, { id: 'missing', name: 'Work' }),
+      ).rejects.toThrow(NotFoundException);
+      expect(categoriesRepo.create).not.toHaveBeenCalled();
+    });
+
+    it('throws BadRequestException when neither id nor name is given', async () => {
+      await expect(service.findOrCreate(WORKSPACE_ID, {})).rejects.toThrow(BadRequestException);
+    });
+
+    it('returns the existing category with that name', async () => {
+      const existing = buildCategory({ name: 'Work' });
+      categoriesRepo.findByName.mockResolvedValue(existing);
+
+      expect(await service.findOrCreate(WORKSPACE_ID, { name: 'Work' })).toBe(existing);
+      expect(categoriesRepo.create).not.toHaveBeenCalled();
+    });
+
+    it('creates the category with the default color when the name is new', async () => {
+      const created = buildCategory({ name: 'Personal' });
       categoriesRepo.findByName.mockResolvedValue(null);
       categoriesRepo.create.mockResolvedValue(created);
 
-      const result = await service.create(WORKSPACE_ID, { id: 'missing', name: 'Personal' });
-
-      expect(result).toBe(created);
-      expect(categoriesRepo.findById).toHaveBeenCalledWith(WORKSPACE_ID, 'missing');
-      expect(categoriesRepo.findByName).toHaveBeenCalledWith(WORKSPACE_ID, 'Personal');
+      expect(await service.findOrCreate(WORKSPACE_ID, { name: 'Personal' })).toBe(created);
+      expect(categoriesRepo.findById).not.toHaveBeenCalled();
       expect(categoriesRepo.create).toHaveBeenCalledWith({
         workspaceId: WORKSPACE_ID,
         name: 'Personal',
@@ -96,45 +129,12 @@ describe('CategoriesService', () => {
       });
     });
 
-    it('skips the id lookup when no id is given', async () => {
-      categoriesRepo.findByName.mockResolvedValue(null);
-      categoriesRepo.create.mockResolvedValue(buildCategory({ name: 'Personal' }));
+    it('returns the category a concurrent request created with the same name', async () => {
+      const concurrent = buildCategory({ name: 'Personal' });
+      categoriesRepo.findByName.mockResolvedValueOnce(null).mockResolvedValueOnce(concurrent);
+      categoriesRepo.create.mockRejectedValue(uniqueViolation);
 
-      await service.create(WORKSPACE_ID, { name: 'Personal' });
-
-      expect(categoriesRepo.findById).not.toHaveBeenCalled();
-    });
-
-    it('throws ConflictException when a category with that id already exists', async () => {
-      categoriesRepo.findById.mockResolvedValue(buildCategory({ name: 'Work' }));
-
-      await expect(
-        service.create(WORKSPACE_ID, { id: 'category-id-1', name: 'Other' }),
-      ).rejects.toThrow(new ConflictException('Category Work already exists'));
-      expect(categoriesRepo.create).not.toHaveBeenCalled();
-    });
-
-    it('throws ConflictException when a category with that name already exists', async () => {
-      categoriesRepo.findByName.mockResolvedValue(buildCategory({ name: 'Work' }));
-
-      await expect(service.create(WORKSPACE_ID, { name: 'Work' })).rejects.toThrow(
-        new ConflictException('Category Work already exists'),
-      );
-      expect(categoriesRepo.create).not.toHaveBeenCalled();
-    });
-
-    it('throws ConflictException when a concurrent request created the same name', async () => {
-      categoriesRepo.findByName.mockResolvedValue(null);
-      categoriesRepo.create.mockRejectedValue(
-        new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
-          code: 'P2002',
-          clientVersion: 'test',
-        }),
-      );
-
-      await expect(service.create(WORKSPACE_ID, { name: 'Personal' })).rejects.toThrow(
-        new ConflictException('Category Personal already exists'),
-      );
+      expect(await service.findOrCreate(WORKSPACE_ID, { name: 'Personal' })).toBe(concurrent);
     });
 
     it('rethrows other errors from the insert', async () => {
@@ -142,7 +142,7 @@ describe('CategoriesService', () => {
       categoriesRepo.findByName.mockResolvedValue(null);
       categoriesRepo.create.mockRejectedValue(boom);
 
-      await expect(service.create(WORKSPACE_ID, { name: 'Personal' })).rejects.toBe(boom);
+      await expect(service.findOrCreate(WORKSPACE_ID, { name: 'Personal' })).rejects.toBe(boom);
     });
   });
 

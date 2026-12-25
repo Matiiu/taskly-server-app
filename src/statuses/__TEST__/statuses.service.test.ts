@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Prisma } from 'generated/prisma/client';
 
 import { StatusesService } from '@/statuses/statuses.service';
@@ -121,18 +121,51 @@ describe('StatusesService', () => {
     });
   });
 
-  describe('create', () => {
-    it('creates the status with the default color when neither id nor name exist', async () => {
-      const created = buildStatus({ name: 'Blocked' });
+  describe('findOrCreate', () => {
+    const uniqueViolation = new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+      code: 'P2002',
+      clientVersion: 'test',
+    });
+
+    it('returns the existing status with that id, ignoring the name', async () => {
+      const existing = buildStatus({ name: 'Pending' });
+      statusesRepo.findById.mockResolvedValue(existing);
+
+      expect(await service.findOrCreate(WORKSPACE_ID, { id: existing.id, name: 'Other' })).toBe(
+        existing,
+      );
+      expect(statusesRepo.findById).toHaveBeenCalledWith(WORKSPACE_ID, existing.id);
+      expect(statusesRepo.create).not.toHaveBeenCalled();
+    });
+
+    it('throws NotFoundException when the id is not in the workspace', async () => {
       statusesRepo.findById.mockResolvedValue(null);
+
+      await expect(
+        service.findOrCreate(WORKSPACE_ID, { id: 'missing', name: 'Pending' }),
+      ).rejects.toThrow(NotFoundException);
+      expect(statusesRepo.create).not.toHaveBeenCalled();
+    });
+
+    it('throws BadRequestException when neither id nor name is given', async () => {
+      await expect(service.findOrCreate(WORKSPACE_ID, {})).rejects.toThrow(BadRequestException);
+    });
+
+    it('returns the existing status with that name', async () => {
+      const existing = buildStatus({ name: 'Pending' });
+      statusesRepo.findByName.mockResolvedValue(existing);
+
+      expect(await service.findOrCreate(WORKSPACE_ID, { name: 'Pending' })).toBe(existing);
+      expect(statusesRepo.create).not.toHaveBeenCalled();
+    });
+
+    it('creates the status with the default color when the name is new', async () => {
+      const created = buildStatus({ name: 'Blocked' });
       statusesRepo.findByName.mockResolvedValue(null);
       statusesRepo.create.mockResolvedValue(created);
 
-      const result = await service.create(WORKSPACE_ID, { id: 'missing', name: 'Blocked' });
-
-      expect(result).toBe(created);
-      expect(statusesRepo.findById).toHaveBeenCalledWith(WORKSPACE_ID, 'missing');
-      expect(statusesRepo.findByName).toHaveBeenCalledWith(WORKSPACE_ID, 'Blocked');
+      expect(await service.findOrCreate(WORKSPACE_ID, { name: 'Blocked' })).toBe(created);
+      expect(statusesRepo.findById).not.toHaveBeenCalled();
       expect(statusesRepo.create).toHaveBeenCalledWith({
         workspaceId: WORKSPACE_ID,
         name: 'Blocked',
@@ -140,45 +173,12 @@ describe('StatusesService', () => {
       });
     });
 
-    it('skips the id lookup when no id is given', async () => {
-      statusesRepo.findByName.mockResolvedValue(null);
-      statusesRepo.create.mockResolvedValue(buildStatus({ name: 'Blocked' }));
+    it('returns the status a concurrent request created with the same name', async () => {
+      const concurrent = buildStatus({ name: 'Blocked' });
+      statusesRepo.findByName.mockResolvedValueOnce(null).mockResolvedValueOnce(concurrent);
+      statusesRepo.create.mockRejectedValue(uniqueViolation);
 
-      await service.create(WORKSPACE_ID, { name: 'Blocked' });
-
-      expect(statusesRepo.findById).not.toHaveBeenCalled();
-    });
-
-    it('throws ConflictException when a status with that id already exists', async () => {
-      statusesRepo.findById.mockResolvedValue(buildStatus({ name: 'Pending' }));
-
-      await expect(
-        service.create(WORKSPACE_ID, { id: 'status-id-1', name: 'Other' }),
-      ).rejects.toThrow(new ConflictException('Status Pending already exists'));
-      expect(statusesRepo.create).not.toHaveBeenCalled();
-    });
-
-    it('throws ConflictException when a status with that name already exists', async () => {
-      statusesRepo.findByName.mockResolvedValue(buildStatus({ name: 'Pending' }));
-
-      await expect(service.create(WORKSPACE_ID, { name: 'Pending' })).rejects.toThrow(
-        new ConflictException('Status Pending already exists'),
-      );
-      expect(statusesRepo.create).not.toHaveBeenCalled();
-    });
-
-    it('throws ConflictException when a concurrent request created the same name', async () => {
-      statusesRepo.findByName.mockResolvedValue(null);
-      statusesRepo.create.mockRejectedValue(
-        new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
-          code: 'P2002',
-          clientVersion: 'test',
-        }),
-      );
-
-      await expect(service.create(WORKSPACE_ID, { name: 'Blocked' })).rejects.toThrow(
-        new ConflictException('Status Blocked already exists'),
-      );
+      expect(await service.findOrCreate(WORKSPACE_ID, { name: 'Blocked' })).toBe(concurrent);
     });
 
     it('rethrows other errors from the insert', async () => {
@@ -186,7 +186,7 @@ describe('StatusesService', () => {
       statusesRepo.findByName.mockResolvedValue(null);
       statusesRepo.create.mockRejectedValue(boom);
 
-      await expect(service.create(WORKSPACE_ID, { name: 'Blocked' })).rejects.toBe(boom);
+      await expect(service.findOrCreate(WORKSPACE_ID, { name: 'Blocked' })).rejects.toBe(boom);
     });
   });
 
